@@ -11,6 +11,7 @@ import { Dancing_Script } from 'next/font/google';
 import { supabase } from '@/lib/supabaseClient';
 import { MOODS, getPartnerName, CHAT_TITLES, CHAT_ICONS, CHAT_COLORS, CHAT_WALLPAPER_ICONS, REPAIR_MESSAGES } from '@/lib/config';
 import { useProfiles } from '@/lib/profiles';
+import { getIdentityOrRedirect } from '@/lib/identity';
 import { findProfanity } from '@/lib/profanity';
 import { formatDayLabel, isSameDay } from '@/lib/dateFormat';
 
@@ -89,7 +90,9 @@ function ChatInner() {
         router.push('/chats');
         return;
       }
-      setCurrentUser(session.user.app_metadata?.display_name || null);
+      const identity = await getIdentityOrRedirect(router);
+      if (!identity) return;
+      setCurrentUser(identity.name);
     })();
   }, [router, chatKey]);
 

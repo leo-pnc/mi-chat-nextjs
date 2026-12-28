@@ -5,6 +5,7 @@ import { Heart } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { MOODS } from "@/lib/config";
 import { useProfiles } from "@/lib/profiles";
+import { loadIdentity } from "@/lib/identity";
 
 // Botón "Ánimo" de la barra inferior + su selector de estado de ánimo.
 // Es autónomo: carga el ánimo del usuario y lo guarda solo, así se puede
@@ -19,8 +20,8 @@ export default function MoodNavButton() {
 
   useEffect(() => {
     (async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      const name = session?.user?.app_metadata?.display_name || null;
+      const identity = await loadIdentity();
+      const name = identity.status === "ok" ? identity.name : null;
       setUserName(name);
       if (!name) return;
       const { data } = await supabase.from("user_status").select("*").eq("user_name", name).maybeSingle();

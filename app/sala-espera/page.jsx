@@ -41,8 +41,8 @@ export default function SalaEsperaPage() {
         const inviteCode = estado?.invite_code;
         const coupleId = estado?.couple_id;
         
-        // Si ya está vinculado, redirigimos al menú de inmediato
-        if (coupleId && !inviteCode) {
+        // Si su pareja ya se unió (son 2 en el espacio), pasan al menú de inmediato
+        if (coupleId && estado?.members >= 2) {
           if (isMounted) router.push("/menu");
           return;
         }
@@ -148,7 +148,11 @@ export default function SalaEsperaPage() {
 
     } catch (error) {
       console.error("Error al conectar:", error);
-      setErrorMsg("El código es incorrecto o hubo un problema al vincular.");
+      const msg = String(error?.message || "");
+      if (msg.includes("invalid_code")) setErrorMsg("Ese código no existe. Revisalo con tu pareja.");
+      else if (msg.includes("couple_full")) setErrorMsg("Ese espacio ya tiene a sus dos personas.");
+      else if (msg.includes("already_in_couple")) setErrorMsg("Tu cuenta ya está vinculada con otra persona.");
+      else setErrorMsg("Hubo un problema al vincular. Probá de nuevo.");
     } finally {
       setIsConnecting(false);
     }

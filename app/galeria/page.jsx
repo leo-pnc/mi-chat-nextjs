@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { MOODS, getPartnerName } from "@/lib/config";
 import MoodNavButton from "@/app/MoodNavButton";
 import { useProfiles } from "@/lib/profiles";
+import { getIdentityOrRedirect } from "@/lib/identity";
 
 const dancingFont = Dancing_Script({ subsets: ["latin"], weight: ["400", "600"] });
 
@@ -86,7 +87,9 @@ export default function GaleriaPage() {
         router.push("/");
         return;
       }
-      setCurrentUser(session.user.app_metadata?.display_name || null);
+      const identity = await getIdentityOrRedirect(router);
+      if (!identity) return;
+      setCurrentUser(identity.name);
     })();
   }, [router]);
 
@@ -212,7 +215,7 @@ export default function GaleriaPage() {
       return;
     }
     const userId = session.user.id;
-    const name = session.user.app_metadata?.display_name;
+    const name = currentUser;
 
     const failedItems = [];
     for (const item of pending) {

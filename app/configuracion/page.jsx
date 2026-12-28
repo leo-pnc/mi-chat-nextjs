@@ -11,8 +11,9 @@ import { MOODS, getPartnerName } from "@/lib/config";
 import { enablePushNotifications } from "@/lib/push";
 import {
   useProfiles, ACCENTS, applyAccent, prepareImage, forgetSignedUrl, formatTogether,
-  CREATOR_NAME, APP_VERSION,
+  CREATOR_NAME, CREATOR_USER_ID, APP_VERSION,
 } from "@/lib/profiles";
+import { getIdentityOrRedirect } from "@/lib/identity";
 
 const dancingFont = Dancing_Script({ subsets: ["latin"], weight: ["400", "600"] });
 
@@ -59,6 +60,8 @@ export default function ConfiguracionPage() {
   const router = useRouter();
 
   const [currentUser, setCurrentUser] = useState(null);
+  const [isCreator, setIsCreator] = useState(false);
+  const [coupleId, setCoupleId] = useState(null);
   const partnerName = currentUser ? getPartnerName(currentUser) : null;
   const { ready, me, couple, reload, avatarOf, chatBgUrl } = useProfiles(currentUser);
 
@@ -93,7 +96,11 @@ export default function ConfiguracionPage() {
         router.push("/");
         return;
       }
-      setCurrentUser(session.user.app_metadata?.display_name || null);
+      const identity = await getIdentityOrRedirect(router);
+      if (!identity) return;
+      setCurrentUser(identity.name);
+      setIsCreator(identity.userId === CREATOR_USER_ID);
+      setCoupleId(identity.coupleId);
     })();
   }, [router]);
 
@@ -132,8 +139,8 @@ export default function ConfiguracionPage() {
   }, []);
 
   useEffect(() => {
-    if (currentUser === CREATOR_NAME) loadReceived();
-  }, [currentUser, loadReceived]);
+    if (isCreator) loadReceived();
+  }, [isCreator, loadReceived]);
 
   async function save(patch) {
     setForm((f) => ({ ...f, ...patch }));
@@ -155,7 +162,7 @@ export default function ConfiguracionPage() {
     if (!value) return;
     const { error } = await supabase
       .from("couple_settings")
-      .upsert({ id: 1, anniversary: value, updated_at: new Date().toISOString() });
+      .upsert({ couple_id: coupleId, anniversary: value, updated_at: new Date().toISOString() }, { onConflict: "couple_id" });
     if (error) {
       console.error("Error guardando aniversario:", error.message);
       flash("No se pudo guardar");
@@ -244,7 +251,7 @@ export default function ConfiguracionPage() {
     }
     setSuggestion("");
     flash("¡Enviado! ✨");
-    if (currentUser === CREATOR_NAME) loadReceived();
+    if (isCreator) loadReceived();
   }
 
   async function toggleDone(s) {
@@ -514,7 +521,7 @@ export default function ConfiguracionPage() {
 
         {/* ================= RINCÓN DEL CREADOR ================= */}
         <Section icon={Wrench} title="El rincón del creador">
-          <Row title="Buzón de deseos" desc={`¿Querés una función nueva? Pedísela al programador${currentUser === CREATOR_NAME ? "" : ` (${CREATOR_NAME})`}.`} stacked>
+          <Row title="Buzón de deseos" desc={`¿Querés una función nueva? Pedísela al programador${isCreator ? "" : ` (${CREATOR_NAME})`}.`} stacked>
             <textarea
               value={suggestion}
               onChange={(e) => setSuggestion(e.target.value)}
@@ -532,7 +539,7 @@ export default function ConfiguracionPage() {
             </button>
           </Row>
 
-          {currentUser === CREATOR_NAME && (
+          {isCreator && (
             <div className="py-4">
               <p className="text-sm font-medium text-zinc-100 flex items-center gap-2 mb-3">
                 <Inbox size={15} className="text-[#F2879D]" /> Pedidos recibidos

@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
-import { setupServer, getProfile, sendToUser } from '@/lib/serverPush';
+import { setupServer, getProfile, getMembers, sendToUser } from '@/lib/serverPush';
 
 // Recordatorio de "mañana tenés un plan". Hay que llamarla una vez por día
 // (por ejemplo con un cron). Acepta el secreto compartido del webhook
 // (x-webhook-secret) o el CRON_SECRET de Vercel (Authorization: Bearer ...).
+// Cada plan avisa solo a las dos personas de SU pareja.
 
 const WEBHOOK_SECRET = process.env.SUPABASE_WEBHOOK_SECRET;
 const CRON_SECRET = process.env.CRON_SECRET;
-const USERS = ['Leo', 'Estefi'];
 
 function isAuthorized(request) {
   if (!WEBHOOK_SECRET && !CRON_SECRET) return true;
@@ -38,18 +38,29 @@ async function run(request) {
   }
   if (!events || events.length === 0) return NextResponse.json({ date: tomorrow, sent: 0 });
 
-  let sent = 0;
-  for (const userName of USERS) {
-    const profile = await getProfile(admin, userName);
-    if (profile && profile.notif_reminders === false) continue;
+  // Agrupamos los planes por pareja
+  const byCouple = {};
+  events.forEach((ev) => {
+    if (!ev.couple_id) return;
+    (byCouple[ev.couple_id] ||= []).push(ev);
+  });
 
-    for (const ev of events) {
-      const time = ev.is_all_day ? 'Todo el día' : ev.time ? String(ev.time).slice(0, 5) : '';
-      sent += await sendToUser(admin, userName, {
-        title: ev.is_surprise ? 'Mañana hay una sorpresa ✨' : `Mañana: ${ev.title}`,
-        body: ev.is_surprise ? 'Preparate... 🤫' : time || 'Un plan los espera',
-        url: '/calendario',
-      });
+  let sent = 0;
+  for (const [coupleId, coupleEvents] of Object.entries(byCouple)) {
+    const members = await getMembers(admin, coupleId);
+    for (const member of members) {
+      const userName = member.display_name;
+      const profile = await getProfile(admin, coupleId, userName);
+      if (profile && profile.notif_reminders === false) continue;
+
+      for (const ev of coupleEvents) {
+        const time = ev.is_all_day ? 'Todo el día' : ev.time ? String(ev.time).slice(0, 5) : '';
+        sent += await sendToUser(admin, coupleId, userName, {
+          title: ev.is_surprise ? 'Mañana hay una sorpresa ✨' : `Mañana: ${ev.title}`,
+          body: ev.is_surprise ? 'Preparate... 🤫' : time || 'Un plan los espera',
+          url: '/calendario',
+        });
+      }
     }
   }
 

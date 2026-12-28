@@ -8,6 +8,7 @@ import { MOODS, getPartnerName, TOPIC_CHATS, CHAT_TITLES, CHAT_ICONS, getWeekSta
 import { formatPreviewTime } from '@/lib/dateFormat';
 import { enablePushNotifications } from '@/lib/push';
 import { useProfiles, formatTogether } from '@/lib/profiles';
+import { getIdentityOrRedirect } from '@/lib/identity';
 import { Dancing_Script } from 'next/font/google';
 
 const dancingFont = Dancing_Script({ 
@@ -125,8 +126,10 @@ export default function MenuPage() {
         return;
       }
       
-      // Buscamos el nombre real que guardamos en el registro o usamos el email de respaldo
-      const userName = session.user.user_metadata?.first_name || session.user.email;
+      // El nombre sale de la pareja (tabla couple_members), no del email
+      const identity = await getIdentityOrRedirect(router);
+      if (!identity) return;
+      const userName = identity.name;
       
       setCurrentUser(userName);
       enablePushNotifications(userName);

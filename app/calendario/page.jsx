@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Bell, CalendarHeart, Heart, Plus, ArrowRight
 import { Dancing_Script } from 'next/font/google';
 import MoodNavButton from "@/app/MoodNavButton";
 import { useProfiles } from "@/lib/profiles";
+import { getIdentityOrRedirect } from "@/lib/identity";
 
 import { supabase } from "@/lib/supabaseClient"; 
 
@@ -177,7 +178,9 @@ export default function CalendarioPage() {
       const { data: authData } = await supabase.auth.getUser();
       if (authData?.user) {
         setCurrentUserId(authData.user.id);
-        setCurrentUserName(authData.user.app_metadata?.display_name || null);
+        const identity = await getIdentityOrRedirect(router);
+        if (!identity) return;
+        setCurrentUserName(identity.name);
       }
 
       // 2. Traemos todos los eventos

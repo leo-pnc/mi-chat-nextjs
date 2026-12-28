@@ -8,6 +8,7 @@ import { MOODS, getPartnerName, TOPIC_CHATS, CHAT_TITLES, CHAT_ICONS, CHAT_COLOR
 import { formatPreviewTime } from "@/lib/dateFormat";
 import MoodNavButton from "@/app/MoodNavButton";
 import { useProfiles } from "@/lib/profiles";
+import { getIdentityOrRedirect } from "@/lib/identity";
 
 const dancingFont = Dancing_Script({ subsets: ["latin"], weight: ["400", "600"] });
 
@@ -45,7 +46,9 @@ export default function ChatsPage() {
         router.push("/");
         return;
       }
-      setCurrentUser(session.user.app_metadata?.display_name || null);
+      const identity = await getIdentityOrRedirect(router);
+      if (!identity) return;
+      setCurrentUser(identity.name);
     })();
   }, [router]);
 

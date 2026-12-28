@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Star, Handshake } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
+import { getIdentityOrRedirect } from '@/lib/identity';
 import { TOPIC_CHATS, CHAT_TITLES, CHAT_ICONS } from '@/lib/config';
 
 const WALLPAPER_ICONS = [Star, Handshake];
@@ -51,7 +52,9 @@ export default function AgreementsPage() {
         router.push('/');
         return;
       }
-      setCurrentUser(session.user.app_metadata?.display_name || null);
+      const identity = await getIdentityOrRedirect(router);
+      if (!identity) return;
+      setCurrentUser(identity.name);
       await loadAgreements();
       setLoading(false);
     })();

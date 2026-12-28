@@ -7,6 +7,7 @@ import {
   Flame, HeartHandshake, HeartCrack, Heart,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
+import { getIdentityOrRedirect } from '@/lib/identity';
 import { getPartnerName, CHECKIN_MOODS, getWeekStart, formatWeekLabel, getCheckinMood } from '@/lib/config';
 
 const WALLPAPER_ICONS = [Calendar, TrendingUp];
@@ -126,7 +127,9 @@ export default function CheckinPage() {
         router.push('/');
         return;
       }
-      setCurrentUser(session.user.app_metadata?.display_name || null);
+      const identity = await getIdentityOrRedirect(router);
+      if (!identity) return;
+      setCurrentUser(identity.name);
       await loadCheckins();
       setLoading(false);
     })();
