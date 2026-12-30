@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { Dancing_Script } from "next/font/google";
 import { supabase } from "@/lib/supabaseClient";
-import { MOODS, getPartnerName } from "@/lib/config";
+import { MOODS, getPartnerName, setKnownPartner } from "@/lib/config";
 import { enablePushNotifications } from "@/lib/push";
 import {
   useProfiles, ACCENTS, applyAccent, prepareImage, forgetSignedUrl, formatTogether,
@@ -62,8 +62,11 @@ export default function ConfiguracionPage() {
   const [currentUser, setCurrentUser] = useState(null);
   const [isCreator, setIsCreator] = useState(false);
   const [coupleId, setCoupleId] = useState(null);
+  const [connectedSince, setConnectedSince] = useState(null);
+  const [showDissolve, setShowDissolve] = useState(false);
+  const [dissolving, setDissolving] = useState(false);
   const partnerName = currentUser ? getPartnerName(currentUser) : null;
-  const { ready, me, couple, reload, avatarOf, chatBgUrl } = useProfiles(currentUser);
+  const { ready, me, couple, reload, avatarOf, chatBgUrl, nameOf } = useProfiles(currentUser);
 
   const [form, setForm] = useState(null);
   const hydrated = useRef(false);
@@ -101,6 +104,7 @@ export default function ConfiguracionPage() {
       setCurrentUser(identity.name);
       setIsCreator(identity.userId === CREATOR_USER_ID);
       setCoupleId(identity.coupleId);
+      setConnectedSince(identity.connectedSince);
     })();
   }, [router]);
 
@@ -259,6 +263,48 @@ export default function ConfiguracionPage() {
     await supabase.from("suggestions").update({ done: !s.done }).eq("id", s.id);
   }
 
+  // ---- Eliminar la conexión con mi pareja ----
+  async function handleDissolve() {
+    if (dissolving) return;
+    setDissolving(true);
+    try {
+      // 1) Borramos los archivos de la pareja (fotos, avatares y fondos de chat)
+      const paths = [];
+      const { data: photoRows } = await supabase.from("photos").select("path");
+      (photoRows || []).forEach((r) => paths.push(r.path));
+      const { data: profileRows } = await supabase.from("profiles").select("avatar_path, chat_bg_path");
+      (profileRows || []).forEach((r) => {
+        if (r.avatar_path) paths.push(r.avatar_path);
+        if (r.chat_bg_path) paths.push(r.chat_bg_path);
+      });
+      for (let i = 0; i < paths.length; i += 100) {
+        await supabase.storage.from("photos").remove(paths.slice(i, i + 100));
+      }
+
+      // 2) Borramos la pareja y todo lo que compartian (en la base de datos)
+      const { error } = await supabase.rpc("dissolve_couple");
+      if (error) throw error;
+
+      // 3) Dejamos de recibir avisos de esa pareja en este dispositivo
+      try {
+        if ("serviceWorker" in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          const sub = await reg?.pushManager.getSubscription();
+          if (sub) await sub.unsubscribe();
+        }
+      } catch (err) {
+        console.error("No se pudo quitar la suscripción push:", err?.message || err);
+      }
+
+      setKnownPartner(null);
+      router.replace("/sala-espera");
+    } catch (err) {
+      console.error("Error eliminando la conexión:", err?.message || err);
+      flash("No se pudo eliminar. Probá de nuevo.");
+      setDissolving(false);
+    }
+  }
+
   // ---- Cerrar sesión ----
   async function handleLogout() {
     if (!window.confirm("¿Querés cerrar sesión?")) return;
@@ -311,6 +357,35 @@ export default function ConfiguracionPage() {
       </header>
 
       <main className="px-5 flex-1 overflow-y-auto pb-16 pt-2 custom-scrollbar">
+
+        {/* ================= CON QUIÉN ESTOY CONECTADO/A ================= */}
+        <section className="mb-6">
+          <div className="bg-[#1C1C1E] border border-zinc-800/80 rounded-3xl p-4 flex items-center gap-4">
+            <img
+              src={avatarOf(partnerName)}
+              alt={partnerName}
+              className="w-16 h-16 rounded-full object-cover border-2 border-[#F2879D] flex-shrink-0"
+            />
+            <div className="min-w-0">
+              <p className="text-[10px] uppercase tracking-widest text-zinc-500 font-semibold">Conectado/a con</p>
+              <p className={`text-2xl text-white leading-tight truncate ${dancingFont.className}`}>{nameOf(partnerName)}</p>
+              {nameOf(partnerName) !== partnerName && (
+                <p className="text-[11px] text-zinc-500">{partnerName}</p>
+              )}
+              {connectedSince && (
+                <p className="text-[11px] text-zinc-500 mt-0.5">
+                  Desde el {new Date(connectedSince).toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" })}
+                </p>
+              )}
+            </div>
+          </div>
+          <button
+            onClick={() => setShowDissolve(true)}
+            className="mt-3 w-full text-xs text-red-400 py-2.5 rounded-xl border border-red-500/20 bg-red-500/5 active:scale-[0.98] transition-transform"
+          >
+            Eliminar conexión con {nameOf(partnerName)}
+          </button>
+        </section>
 
         {/* ================= SUS PERFILES ================= */}
         <Section icon={User} title="Sus perfiles">
@@ -588,6 +663,43 @@ export default function ConfiguracionPage() {
           </p>
         </div>
       </main>
+
+      {/* CONFIRMAR: ELIMINAR LA CONEXIÓN */}
+      {showDissolve && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center photo-fade" onClick={() => !dissolving && setShowDissolve(false)}>
+          <div className="absolute inset-0 bg-black/70" />
+          <div
+            className="relative w-full max-w-[480px] bg-[#1C1C1E] border-t border-zinc-800 rounded-t-[32px] px-6 pt-3 pb-8 photo-sheet"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 rounded-full bg-zinc-700 mx-auto mb-5" />
+            <h3 className={`text-2xl text-white mb-2 ${dancingFont.className}`}>¿Eliminar la conexión?</h3>
+            <p className="text-sm text-zinc-300 leading-relaxed">
+              Vas a desconectarte de <span className="font-semibold text-white">{nameOf(partnerName)}</span>, y él/ella también se desconecta de vos.
+            </p>
+            <p className="text-xs text-red-300 mt-3 leading-relaxed bg-red-500/10 border border-red-500/20 rounded-xl p-3">
+              Se borran para siempre, para los dos, los mensajes, las fotos, los planes y los estados que compartieron. No se puede deshacer.
+            </p>
+            <p className="text-xs text-zinc-500 mt-3">Después vas a volver a la pantalla del código para conectarte con otra persona.</p>
+            <div className="flex gap-3 mt-6">
+              <button
+                onClick={() => setShowDissolve(false)}
+                disabled={dissolving}
+                className="flex-1 py-3.5 rounded-2xl border border-zinc-700 text-sm font-medium text-zinc-200 active:scale-95 transition-transform disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleDissolve}
+                disabled={dissolving}
+                className="flex-1 py-3.5 rounded-2xl bg-red-500 text-white text-sm font-semibold active:scale-95 transition-transform disabled:opacity-60"
+              >
+                {dissolving ? "Eliminando..." : "Sí, eliminar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

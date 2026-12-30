@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { Heart, Copy, Check, ArrowRight, Loader2, User } from "lucide-react";
@@ -22,6 +22,8 @@ export default function SalaEsperaPage() {
   const [partnerCodeInput, setPartnerCodeInput] = useState("");
   const [isConnecting, setIsConnecting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [account, setAccount] = useState(null);
+  const userIdRef = useRef(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -33,6 +35,10 @@ export default function SalaEsperaPage() {
         if (!session) {
           if (isMounted) router.push("/");
           return;
+        }
+        if (isMounted) {
+          setAccount({ email: session.user.email });
+          userIdRef.current = session.user.id;
         }
 
         const { data: estado, error } = await supabase.rpc('my_couple');
@@ -75,6 +81,29 @@ export default function SalaEsperaPage() {
     };
   }, [router, myCode]);
 
+  // Si en esta misma pantalla cambia la cuenta (otra pestaña, otro login), mostramos el código de la cuenta nueva
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") {
+        router.push("/");
+        return;
+      }
+      if (session && userIdRef.current && session.user.id !== userIdRef.current) {
+        userIdRef.current = session.user.id;
+        setAccount({ email: session.user.email });
+        setMyCode("");
+        setNeedsName(false);
+        setErrorMsg("");
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [router]);
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    router.replace("/");
+  };
+
   const generarCodigo = async (nombre) => {
     try {
       setIsSavingName(true);
@@ -112,7 +141,7 @@ export default function SalaEsperaPage() {
   const handleConnect = async (e) => {
     e.preventDefault();
     if (partnerCodeInput.trim() === myCode) {
-      setErrorMsg("No podés conectarte con tu propio código.");
+      setErrorMsg("Ese es tu propio código. Si estás en el otro dispositivo, tocá «Usar otra cuenta» y entrá con la cuenta de tu pareja.");
       return;
     }
 
@@ -181,6 +210,16 @@ export default function SalaEsperaPage() {
           </h1>
           <Heart size={24} strokeWidth={2.5} className="text-[#F2879D] ml-2 mt-1" fill="transparent" />
         </div>
+
+        {account && (
+          <div className="text-right">
+            <p className="text-[10px] text-zinc-500 leading-tight">Sesión iniciada como</p>
+            <p className="text-xs text-zinc-300 max-w-[160px] truncate">{account.email}</p>
+            <button onClick={handleSignOut} className="text-[11px] text-[#F2879D] underline underline-offset-2 mt-0.5">
+              Usar otra cuenta
+            </button>
+          </div>
+        )}
       </header>
 
       <div className="flex-1 flex flex-col px-6 pt-6 relative z-10">

@@ -85,7 +85,7 @@ export default function RegistroPage() {
           redirectTo: `${window.location.origin}/sala-espera`,
           queryParams: {
             access_type: 'offline',
-            prompt: 'consent',
+            prompt: 'select_account consent',
           },
         }
       });

@@ -490,11 +490,9 @@ export default function MenuPage() {
               onClick={() => router.push('/configuracion')}
               className="rounded-3xl p-5 border border-zinc-800 bg-[#1C1C1E] flex items-center gap-4 cursor-pointer active:scale-[0.98] transition-transform"
             >
-              <div className="w-12 h-12 rounded-2xl bg-[#F2879D]/15 text-[#F2879D] flex items-center justify-center flex-shrink-0">
-                <Heart size={22} fill="currentColor" />
-              </div>
+              <img src={avatarOf(partnerName)} alt={partnerName} className="w-12 h-12 rounded-2xl object-cover flex-shrink-0 border border-zinc-700" />
               <div className="min-w-0">
-                <h3 className="text-[10px] tracking-widest uppercase text-zinc-500 font-semibold mb-0.5">Nuestro tiempo juntos</h3>
+                <h3 className="text-[10px] tracking-widest uppercase text-zinc-500 font-semibold mb-0.5">Con {nameOf(partnerName)}</h3>
                 {together ? (
                   <>
                     <p className={`text-2xl text-[#FDF2F2] leading-tight ${dancingFont.className}`}>
