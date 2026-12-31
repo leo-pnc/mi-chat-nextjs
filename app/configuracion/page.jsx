@@ -11,8 +11,9 @@ import { MOODS, getPartnerName, setKnownPartner } from "@/lib/config";
 import { enablePushNotifications } from "@/lib/push";
 import {
   useProfiles, ACCENTS, applyAccent, prepareImage, forgetSignedUrl, formatTogether,
-  CREATOR_NAME, CREATOR_USER_ID, APP_VERSION,
+  CREATOR_NAME, APP_VERSION,
 } from "@/lib/profiles";
+import { removeCoupleFiles, unsubscribeThisDevice } from "@/lib/accountActions";
 import { getIdentityOrRedirect } from "@/lib/identity";
 
 const dancingFont = Dancing_Script({ subsets: ["latin"], weight: ["400", "600"] });
@@ -65,6 +66,10 @@ export default function ConfiguracionPage() {
   const [connectedSince, setConnectedSince] = useState(null);
   const [showDissolve, setShowDissolve] = useState(false);
   const [dissolving, setDissolving] = useState(false);
+  const [userId, setUserId] = useState(null);
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleteText, setDeleteText] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const partnerName = currentUser ? getPartnerName(currentUser) : null;
   const { ready, me, couple, reload, avatarOf, chatBgUrl, nameOf } = useProfiles(currentUser);
 
@@ -102,7 +107,8 @@ export default function ConfiguracionPage() {
       const identity = await getIdentityOrRedirect(router);
       if (!identity) return;
       setCurrentUser(identity.name);
-      setIsCreator(identity.userId === CREATOR_USER_ID);
+      supabase.rpc("is_creator").then(({ data }) => setIsCreator(data === true));
+      setUserId(identity.userId);
       setCoupleId(identity.coupleId);
       setConnectedSince(identity.connectedSince);
     })();
@@ -302,6 +308,30 @@ export default function ConfiguracionPage() {
       console.error("Error eliminando la conexión:", err?.message || err);
       flash("No se pudo eliminar. Probá de nuevo.");
       setDissolving(false);
+    }
+  }
+
+  // ---- Eliminar mi cuenta por completo ----
+  async function handleDeleteAccount() {
+    if (deleting || deleteText.trim().toUpperCase() !== "ELIMINAR") return;
+    setDeleting(true);
+    try {
+      // 1) Archivos de la pareja y de mi carpeta
+      await removeCoupleFiles(userId);
+
+      // 2) La pareja con todo lo compartido y mi usuario (en la base de datos)
+      const { error } = await supabase.rpc("delete_my_account");
+      if (error) throw error;
+
+      // 3) Limpieza de este dispositivo
+      await unsubscribeThisDevice();
+      setKnownPartner(null);
+      await supabase.auth.signOut({ scope: "local" });
+      router.replace("/");
+    } catch (err) {
+      console.error("Error eliminando la cuenta:", err?.message || err);
+      flash("No se pudo eliminar la cuenta. Probá de nuevo.");
+      setDeleting(false);
     }
   }
 
@@ -596,7 +626,7 @@ export default function ConfiguracionPage() {
 
         {/* ================= RINCÓN DEL CREADOR ================= */}
         <Section icon={Wrench} title="El rincón del creador">
-          <Row title="Buzón de deseos" desc={`¿Querés una función nueva? Pedísela al programador${isCreator ? "" : ` (${CREATOR_NAME})`}.`} stacked>
+          <Row title="Buzón de deseos" desc={`¿Querés una función nueva? Pedísela al programador.`} stacked>
             <textarea
               value={suggestion}
               onChange={(e) => setSuggestion(e.target.value)}
@@ -654,6 +684,16 @@ export default function ConfiguracionPage() {
           <LogOut size={16} /> Cerrar sesión
         </button>
 
+        <button
+          onClick={() => {
+            setDeleteText("");
+            setShowDelete(true);
+          }}
+          className="w-full mt-3 text-red-400 rounded-2xl py-3.5 text-sm font-medium border border-red-500/20 bg-red-500/5 active:scale-[0.98] transition-transform"
+        >
+          Eliminar mi cuenta
+        </button>
+
         <div className="text-center mt-8 mb-2">
           <p className="text-[11px] text-zinc-500 flex items-center justify-center gap-1.5">
             {APP_VERSION} <Sparkles size={10} className="text-[#F2879D]" />
@@ -695,6 +735,51 @@ export default function ConfiguracionPage() {
                 className="flex-1 py-3.5 rounded-2xl bg-red-500 text-white text-sm font-semibold active:scale-95 transition-transform disabled:opacity-60"
               >
                 {dissolving ? "Eliminando..." : "Sí, eliminar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CONFIRMAR: ELIMINAR MI CUENTA */}
+      {showDelete && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center photo-fade" onClick={() => !deleting && setShowDelete(false)}>
+          <div className="absolute inset-0 bg-black/70" />
+          <div
+            className="relative w-full max-w-[480px] bg-[#1C1C1E] border-t border-zinc-800 rounded-t-[32px] px-6 pt-3 pb-8 photo-sheet"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 rounded-full bg-zinc-700 mx-auto mb-5" />
+            <h3 className={`text-2xl text-white mb-2 ${dancingFont.className}`}>¿Eliminar tu cuenta?</h3>
+            <p className="text-sm text-zinc-300 leading-relaxed">
+              Tu usuario se borra por completo de la base de datos y se cierra tu sesión.
+            </p>
+            <p className="text-xs text-red-300 mt-3 leading-relaxed bg-red-500/10 border border-red-500/20 rounded-xl p-3">
+              También se borran para siempre, para los dos, los mensajes, fotos, planes y estados que compartieron con {nameOf(partnerName)}, y él/ella queda sin pareja. No se puede deshacer.
+            </p>
+            <p className="text-xs text-zinc-400 mt-4 mb-2">Para confirmar, escribí <span className="font-semibold text-white">ELIMINAR</span>:</p>
+            <input
+              type="text"
+              value={deleteText}
+              onChange={(e) => setDeleteText(e.target.value)}
+              disabled={deleting}
+              autoCapitalize="characters"
+              className="w-full bg-[#121212] border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-400 transition-colors"
+            />
+            <div className="flex gap-3 mt-6">
+              <button
+                onClick={() => setShowDelete(false)}
+                disabled={deleting}
+                className="flex-1 py-3.5 rounded-2xl border border-zinc-700 text-sm font-medium text-zinc-200 active:scale-95 transition-transform disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleDeleteAccount}
+                disabled={deleting || deleteText.trim().toUpperCase() !== "ELIMINAR"}
+                className="flex-1 py-3.5 rounded-2xl bg-red-500 text-white text-sm font-semibold active:scale-95 transition-transform disabled:opacity-40"
+              >
+                {deleting ? "Eliminando..." : "Eliminar mi cuenta"}
               </button>
             </div>
           </div>

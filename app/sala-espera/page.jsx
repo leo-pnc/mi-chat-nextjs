@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import { ensureUserIdentity } from "@/lib/identity";
 import { Heart, Copy, Check, ArrowRight, Loader2, User } from "lucide-react";
 import { Dancing_Script } from 'next/font/google';
 
@@ -41,6 +42,13 @@ export default function SalaEsperaPage() {
           userIdRef.current = session.user.id;
         }
 
+        // Antes de armar el espacio, necesitamos sus datos personales (nombre, apellido, DNI y nacimiento)
+        const personal = await ensureUserIdentity(session.user);
+        if (!personal.complete) {
+          if (isMounted) router.replace(personal.reason ? `/completar-perfil?motivo=${personal.reason}` : "/completar-perfil");
+          return;
+        }
+
         const { data: estado, error } = await supabase.rpc('my_couple');
         if (error) throw error;
 
@@ -56,7 +64,7 @@ export default function SalaEsperaPage() {
         if (inviteCode) {
           if (isMounted) setMyCode(inviteCode);
         } else if (isMounted && !myCode) {
-          const metadataName = session.user.user_metadata?.first_name;
+          const metadataName = personal.firstName;
           if (metadataName) {
             await generarCodigo(metadataName);
           } else {

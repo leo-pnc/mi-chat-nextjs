@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Mail, Lock, EyeOff, Eye, ArrowRight, Heart, User, Calendar, CheckCircle } from "lucide-react";
+import { Mail, Lock, EyeOff, Eye, ArrowRight, Heart, User, Calendar, CheckCircle, CreditCard } from "lucide-react";
 import { Dancing_Script } from 'next/font/google';
 import Link from "next/link";
 
@@ -13,6 +13,7 @@ export default function RegistroPage() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  const [dni, setDni] = useState("");
   const [birthDate, setBirthDate] = useState(""); 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -43,6 +44,7 @@ export default function RegistroPage() {
 
     if (!nameRegex.test(firstName)) newErrors.firstName = "Solo letras.";
     if (!nameRegex.test(lastName)) newErrors.lastName = "Solo letras.";
+    if (!/^\d{7,8}$/.test(dni)) newErrors.dni = "DNI de 7 u 8 números, sin puntos.";
 
     if (birthDate.length !== 10) {
       newErrors.birthDate = "Formato DD/MM/AAAA.";
@@ -112,6 +114,7 @@ export default function RegistroPage() {
               first_name: firstName,
               last_name: lastName,
               birth_date: birthDate,
+              dni: dni,
             }
           }
         });
@@ -227,6 +230,23 @@ export default function RegistroPage() {
               className={`w-full bg-[#1A1A1A]/90 border text-white rounded-full py-3.5 pl-11 pr-4 focus:outline-none transition-colors text-sm ${errors.email ? 'border-red-500/50 focus:border-red-500' : 'border-zinc-800/80 focus:border-[#F2879D]'}`}
             />
             {errors.email && <p className="text-[10px] text-red-400 absolute -bottom-4 left-4">{errors.email}</p>}
+          </div>
+
+          {/* DNI */}
+          <div className="relative mt-2">
+            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+              <CreditCard size={18} className={errors.dni ? "text-red-400" : "text-zinc-500"} />
+            </div>
+            <input 
+              type="text" 
+              inputMode="numeric"
+              placeholder="DNI (sin puntos)"
+              value={dni}
+              maxLength={8}
+              onChange={(e) => {setDni(e.target.value.replace(/\D/g, "")); setErrors({...errors, dni: null})}}
+              className={`w-full bg-[#1A1A1A]/90 border text-white rounded-full py-3.5 pl-11 pr-4 focus:outline-none transition-colors text-sm ${errors.dni ? 'border-red-500/50 focus:border-red-500' : 'border-zinc-800/80 focus:border-[#F2879D]'}`}
+            />
+            {errors.dni && <p className="text-[10px] text-red-400 absolute -bottom-4 left-4">{errors.dni}</p>}
           </div>
 
           {/* FECHA DE NACIMIENTO */}

@@ -12,8 +12,7 @@ import {
 //   - suggestions       (INSERT) → idea nueva para el programador
 
 const WEBHOOK_SECRET = process.env.SUPABASE_WEBHOOK_SECRET;
-// Cuenta del programador (recibe el buzón de deseos)
-const CREATOR_USER_ID = 'be476fca-b59b-4363-b022-38ad6a620501';
+// El programador (recibe el buzón de deseos) se identifica en la base: ver creator_user_id()
 
 async function handleMessage(admin, record) {
   // Los mensajes de sistema (inicio/fin de pausa) no generan notificación push
@@ -86,7 +85,9 @@ async function handleMood(admin, record, oldRecord) {
 
 async function handleSuggestion(admin, record) {
   if (!record?.text) return { skipped: true };
-  const creator = await getMemberByUserId(admin, CREATOR_USER_ID);
+  const { data: creatorId } = await admin.rpc('creator_user_id');
+  if (!creatorId) return { skipped: true };
+  const creator = await getMemberByUserId(admin, creatorId);
   if (!creator) return { skipped: true };
   // Si el programador se escribe a sí mismo, no se avisa
   if (record.couple_id === creator.couple_id && record.from_user === creator.display_name) return { skipped: true };
