@@ -1,6 +1,6 @@
 'use client';
 
-import FortuneCookieCard from '@/app/components/FortuneCookieCard';
+import FortuneCookieCard from './FortuneCookieCard';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarCheck, Star, Image as ImageIcon, MessageCircle, Heart, Home, CalendarDays, Settings } from 'lucide-react';
@@ -108,6 +108,8 @@ export default function MenuPage() {
     return new Date(parseInt(y), parseInt(m) - 1, parseInt(d)).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
   };
 
+
+  
   useEffect(() => {
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
@@ -469,6 +471,12 @@ export default function MenuPage() {
             </div>
           );
         })()}
+
+        <FortuneCookieCard
+          currentUser={currentUser}
+          partnerName={partnerName}
+          partnerDisplayName={nameOf(partnerName)}
+        />
 
 
       </main>
