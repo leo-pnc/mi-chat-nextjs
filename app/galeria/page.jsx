@@ -9,10 +9,10 @@ import { supabase } from "@/lib/supabaseClient";
 import { MOODS, getPartnerName } from "@/lib/config";
 import { useProfiles } from "@/lib/profiles";
 import { getIdentityOrRedirect } from "@/lib/identity";
+import { getCache, setCache } from "@/lib/cache";
 
 const dancingFont = Dancing_Script({ subsets: ["latin"], weight: ["400", "600"] });
 
-// Categorías (mismos tipos y colores que la agenda)
 const CATEGORIES = [
   { key: "Cita", label: "Citas", color: "#F2879D" },
   { key: "Viaje", label: "Viajes", color: "#8294C4" },
@@ -25,7 +25,6 @@ const catColor = (key) => CATEGORIES.find((c) => c.key === key)?.color || "#9D76
 const fmtDate = (iso) =>
   new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" });
 
-// Achica la foto antes de subirla (máx. 1600px) para ahorrar espacio y datos
 async function compressImage(file, maxSize = 1600, quality = 0.85) {
   try {
     let bitmap;
@@ -52,16 +51,16 @@ async function compressImage(file, maxSize = 1600, quality = 0.85) {
 export default function GaleriaPage() {
   const router = useRouter();
 
-  const [currentUser, setCurrentUser] = useState(null);
-  const [partnerMood, setPartnerMood] = useState("?");
-  const [photos, setPhotos] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cachedPhotos = getCache("photos", null);
+  const [currentUser, setCurrentUser] = useState(() => getCache("currentUser", null));
+  const [partnerMood, setPartnerMood] = useState(() => getCache("partnerMood", "?"));
+  const [photos, setPhotos] = useState(() => cachedPhotos || []);
+  const [loading, setLoading] = useState(() => !cachedPhotos);
   const [filter, setFilter] = useState("all");
   const [viewerId, setViewerId] = useState(null);
 
-  // Agregar fotos
   const [showAdd, setShowAdd] = useState(false);
-  const [pending, setPending] = useState([]); // [{ file, preview }]
+  const [pending, setPending] = useState([]);
   const [uploadCategory, setUploadCategory] = useState("Otro");
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
@@ -69,13 +68,12 @@ export default function GaleriaPage() {
 
   const cameraInputRef = useRef(null);
   const galleryInputRef = useRef(null);
-  const urlCache = useRef(new Map());
+  const urlCache = useRef(getCache("photosUrlMap", new Map()));
   const viewerTouchX = useRef(null);
 
   const partnerName = currentUser ? getPartnerName(currentUser) : null;
   const { nameOf, avatarOf } = useProfiles(currentUser);
 
-  // Sesión
   useEffect(() => {
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
@@ -86,6 +84,7 @@ export default function GaleriaPage() {
       const identity = await getIdentityOrRedirect(router);
       if (!identity) return;
       setCurrentUser(identity.name);
+      setCache("currentUser", identity.name);
     })();
   }, [router]);
 
@@ -106,8 +105,11 @@ export default function GaleriaPage() {
       (signed || []).forEach((s) => {
         if (s.signedUrl) urlCache.current.set(s.path, s.signedUrl);
       });
+      setCache("photosUrlMap", urlCache.current);
     }
-    setPhotos(rows.map((r) => ({ ...r, url: urlCache.current.get(r.path) || null })));
+    const mapped = rows.map((r) => ({ ...r, url: urlCache.current.get(r.path) || null }));
+    setPhotos(mapped);
+    setCache("photos", mapped);
     setLoading(false);
   }, []);
 
@@ -118,11 +120,13 @@ export default function GaleriaPage() {
     if (partnerName) {
       (async () => {
         const { data } = await supabase.from("user_status").select("*").eq("user_name", partnerName).maybeSingle();
-        if (data) setPartnerMood(data.mood);
+        if (data) {
+          setPartnerMood(data.mood);
+          setCache("partnerMood", data.mood);
+        }
       })();
     }
 
-    // Las fotos de tu pareja aparecen en vivo (canal único para evitar colisiones)
     const channelName = `photos-gallery-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const channel = supabase
       .channel(channelName)
@@ -139,7 +143,9 @@ export default function GaleriaPage() {
 
   async function toggleFavorite(p) {
     const next = !p.is_favorite;
-    setPhotos((prev) => prev.map((x) => (x.id === p.id ? { ...x, is_favorite: next } : x)));
+    const updated = photos.map((x) => (x.id === p.id ? { ...x, is_favorite: next } : x));
+    setPhotos(updated);
+    setCache("photos", updated);
     const { error } = await supabase.from("photos").update({ is_favorite: next }).eq("id", p.id);
     if (error) {
       console.error("Error al marcar favorita:", error.message);
@@ -149,7 +155,9 @@ export default function GaleriaPage() {
 
   async function changeCategory(p, category) {
     if (p.category === category) return;
-    setPhotos((prev) => prev.map((x) => (x.id === p.id ? { ...x, category } : x)));
+    const updated = photos.map((x) => (x.id === p.id ? { ...x, category } : x));
+    setPhotos(updated);
+    setCache("photos", updated);
     const { error } = await supabase.from("photos").update({ category }).eq("id", p.id);
     if (error) {
       console.error("Error al cambiar categoría:", error.message);
@@ -166,6 +174,7 @@ export default function GaleriaPage() {
     }
     await supabase.storage.from("photos").remove([p.path]);
     urlCache.current.delete(p.path);
+    setCache("photosUrlMap", urlCache.current);
     setViewerId(null);
     loadPhotos();
   }
@@ -175,7 +184,6 @@ export default function GaleriaPage() {
     if (next) setViewerId(next.id);
   }
 
-  // ---------- Agregar fotos ----------
   function handleFilesChosen(e) {
     const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith("image/"));
     e.target.value = "";
@@ -255,12 +263,9 @@ export default function GaleriaPage() {
 
   return (
     <div className="bg-[#121212] text-zinc-200 font-sans relative flex flex-col h-screen overflow-hidden">
-
-      {/* Inputs ocultos: cámara y galería / archivos */}
       <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleFilesChosen} />
       <input ref={galleryInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFilesChosen} />
 
-      {/* HEADER */}
       <header className="px-5 pt-12 pb-3 bg-gradient-to-b from-[#2A1B1B] to-[#121212] flex-shrink-0 z-20">
         <div className="flex justify-between items-start">
           <div className="flex flex-col">
@@ -286,7 +291,6 @@ export default function GaleriaPage() {
           </div>
         </div>
 
-        {/* FILTROS por categoría */}
         <div
           className="mt-4 bg-[#1C1C1E] border border-zinc-800/80 rounded-full p-1.5 flex gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden"
           style={{ scrollbarWidth: "none" }}
@@ -307,7 +311,6 @@ export default function GaleriaPage() {
         </div>
       </header>
 
-      {/* GRILLA */}
       <main className="px-5 flex-1 overflow-y-auto pb-36 pt-2 custom-scrollbar">
         {loading ? (
           <p className="text-center text-zinc-500 text-sm py-16">Cargando fotos...</p>
@@ -356,7 +359,6 @@ export default function GaleriaPage() {
         )}
       </main>
 
-      {/* BOTÓN CÁMARA */}
       <button
         onClick={() => setShowAdd(true)}
         aria-label="Agregar foto"
@@ -365,7 +367,6 @@ export default function GaleriaPage() {
         <Camera size={24} />
       </button>
 
-      {/* HOJA: AGREGAR FOTO */}
       {showAdd && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end photo-fade" onClick={closeAdd}>
           <div className="absolute inset-0 bg-black/60" />
@@ -466,7 +467,6 @@ export default function GaleriaPage() {
         </div>
       )}
 
-      {/* VISOR DE FOTO */}
       {viewerPhoto && (
         <div className="fixed inset-0 z-50 bg-black flex flex-col photo-fade">
           <div className="flex items-center justify-between px-4 pt-10 pb-3">

@@ -8,10 +8,10 @@ import { MOODS, getPartnerName, TOPIC_CHATS, CHAT_TITLES, CHAT_ICONS, CHAT_COLOR
 import { formatPreviewTime } from "@/lib/dateFormat";
 import { useProfiles } from "@/lib/profiles";
 import { getIdentityOrRedirect } from "@/lib/identity";
+import { getCache, setCache } from "@/lib/cache";
 
 const dancingFont = Dancing_Script({ subsets: ["latin"], weight: ["400", "600"] });
 
-// Resalta en rosa las coincidencias de la búsqueda dentro del texto del mensaje
 function highlight(text, q) {
   const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const parts = text.split(new RegExp(`(${escaped})`, "gi"));
@@ -25,10 +25,10 @@ function highlight(text, q) {
 export default function ChatsPage() {
   const router = useRouter();
 
-  const [currentUser, setCurrentUser] = useState(null);
-  const [partnerMood, setPartnerMood] = useState("?");
-  const [partnerOnline, setPartnerOnline] = useState(false);
-  const [chatsSummary, setChatsSummary] = useState({});
+  const [currentUser, setCurrentUser] = useState(() => getCache("currentUser", null));
+  const [partnerMood, setPartnerMood] = useState(() => getCache("partnerMood", "?"));
+  const [partnerOnline, setPartnerOnline] = useState(() => getCache("partnerOnline", false));
+  const [chatsSummary, setChatsSummary] = useState(() => getCache("chatsSummary", {}));
   const [search, setSearch] = useState("");
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -46,6 +46,7 @@ export default function ChatsPage() {
       const identity = await getIdentityOrRedirect(router);
       if (!identity) return;
       setCurrentUser(identity.name);
+      setCache("currentUser", identity.name);
     })();
   }, [router]);
 
@@ -67,6 +68,7 @@ export default function ChatsPage() {
       if (msg.sender === partnerName && !msg.read) s.unreadCount += 1;
     });
     setChatsSummary(summary);
+    setCache("chatsSummary", summary);
   }, [partnerName]);
 
   useEffect(() => {
@@ -76,10 +78,12 @@ export default function ChatsPage() {
 
     (async () => {
       const { data } = await supabase.from("user_status").select("*").eq("user_name", partnerName).maybeSingle();
-      if (data) setPartnerMood(data.mood);
+      if (data) {
+        setPartnerMood(data.mood);
+        setCache("partnerMood", data.mood);
+      }
     })();
 
-    // Canal único para mensajes para evitar colisiones en navegación rápida
     const messagesChannelName = `chats-list-messages-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const messagesChannel = supabase
       .channel(messagesChannelName)
@@ -90,7 +94,6 @@ export default function ChatsPage() {
       })
       .subscribe();
 
-    // Limpiar instancia previa de presence-room antes de volver a suscribirse
     const existingPresence = supabase
       .getChannels()
       .find((c) => c.topic === "realtime:presence-room");
@@ -103,7 +106,9 @@ export default function ChatsPage() {
     });
     presenceChannel
       .on("presence", { event: "sync" }, () => {
-        setPartnerOnline(!!presenceChannel.presenceState()[partnerName]);
+        const isOnline = !!presenceChannel.presenceState()[partnerName];
+        setPartnerOnline(isOnline);
+        setCache("partnerOnline", isOnline);
       })
       .subscribe(async (status) => {
         if (status === "SUBSCRIBED") {
@@ -117,7 +122,6 @@ export default function ChatsPage() {
     };
   }, [currentUser, partnerName, loadChatsSummary]);
 
-  // Búsqueda de mensajes en los tres chats (con una pequeña espera mientras se escribe)
   useEffect(() => {
     const q = search.trim();
     if (q.length < 2) {
@@ -149,7 +153,6 @@ export default function ChatsPage() {
   }, [search]);
 
   const openChat = (key) => router.push(`/chat?chatKey=${key}`);
-
   const query = search.trim();
   const isSearching = query.length > 0;
 
@@ -157,8 +160,6 @@ export default function ChatsPage() {
 
   return (
     <div className="min-h-screen bg-[#121212] text-zinc-200 font-sans relative flex flex-col h-screen overflow-hidden">
-
-      {/* HEADER */}
       <header className="px-6 pt-12 pb-5 bg-gradient-to-b from-[#2A1B1B] to-[#121212] flex-shrink-0 z-20">
         <div className="flex justify-between items-start">
           <div className="flex flex-col">
@@ -171,7 +172,6 @@ export default function ChatsPage() {
             </p>
           </div>
 
-          {/* Mensajes destacados + foto de la pareja */}
           <div className="flex items-center gap-3">
             <button
               onClick={() => router.push("/agreements")}
@@ -192,10 +192,7 @@ export default function ChatsPage() {
         </div>
       </header>
 
-      {/* CONTENIDO */}
       <main className="px-5 flex-1 overflow-y-auto pb-28 custom-scrollbar">
-
-        {/* Buscador */}
         <div className="bg-[#1C1C1E] border border-zinc-800/80 rounded-2xl px-4 py-3 flex items-center gap-3 mb-5">
           <Search size={18} className="text-zinc-500 flex-shrink-0" />
           <input
@@ -212,7 +209,6 @@ export default function ChatsPage() {
           )}
         </div>
 
-        {/* Lista de chats */}
         <div className="space-y-3">
           {isSearching && (
             query.length < 2 ? (
