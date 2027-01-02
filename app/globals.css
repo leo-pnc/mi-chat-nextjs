@@ -183,7 +183,7 @@ html, body {
 body {
   margin: 0;
   font-family: var(--font-body);
-  background: radial-gradient(120% 100% at 50% -10%, var(--surface-3) 0%, var(--plum-dark) 45%, var(--void) 100%);
+  background: #121212;
   color: var(--text-primary);
   overflow: hidden;
 }
