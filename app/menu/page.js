@@ -1,5 +1,6 @@
 'use client';
 
+import MoodWheelModal from '@/app/components/MoodWheelModal';
 import FortuneCookieCard from './FortuneCookieCard';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
@@ -50,8 +51,6 @@ export default function MenuPage() {
   const [partnerMood, setPartnerMood] = useState('?');
   const [partnerOnline, setPartnerOnline] = useState(false);
   const [showMoodPicker, setShowMoodPicker] = useState(false);
-  const [dragY, setDragY] = useState(0);
-  const dragStartY = useRef(null);
   const [checkinDoneThisWeek, setCheckinDoneThisWeek] = useState(true);
 
   // --- ESTADOS PARA EL CARRUSEL ---
@@ -200,36 +199,6 @@ export default function MenuPage() {
   async function handleMoodSelect(emoji) {
     setMyMood(emoji);
     await supabase.from('user_status').upsert({ user_name: currentUser, mood: emoji, updated_at: new Date().toISOString() });
-  }
-
-  function closeMoodPicker() {
-    setShowMoodPicker(false);
-    setDragY(0);
-    dragStartY.current = null;
-  }
-
-  function handleHandlePointerDown(e) {
-    e.preventDefault();
-    dragStartY.current = e.clientY;
-    setDragY(0);
-    function onMove(ev) {
-      if (dragStartY.current === null) return;
-      const delta = ev.clientY - dragStartY.current;
-      setDragY(delta > 0 ? delta : 0);
-    }
-    function onUp() {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-      setDragY((current) => {
-        if (current > 90) setShowMoodPicker(false);
-        return 0;
-      });
-      dragStartY.current = null;
-    }
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
   }
 
   if (!currentUser) return null;
@@ -528,46 +497,14 @@ export default function MenuPage() {
         </button>
       </nav>
 
-      {/* MODAL DE MOOD (Se mantiene tu HTML y clases originales intactas) */}
-      {showMoodPicker && (
-        <div className="modal-backdrop active" onClick={closeMoodPicker}>
-          <div
-            className="modal"
-            onClick={(e) => e.stopPropagation()}
-            style={{ transform: `translateY(${dragY}px)`, transition: dragStartY.current !== null ? 'none' : 'transform 0.25s ease' }}
-          >
-            <div className="modal-handle-wrap" onPointerDown={handleHandlePointerDown}>
-              <div className="modal-handle" />
-            </div>
-            <h3 className="text-zinc-800">¿Cómo estás?</h3>
-            <p className="mood-picker-hint">Elegí lo que mejor describe cómo te sentís ahora</p>
-            <div className="mood-hero" style={{ '--mood-color': MOODS[myMood]?.color || '#988289' }}>
-              <div key={myMood} className="mood-hero-icon">
-                {(() => { const MyMoodIcon = MOODS[myMood]?.Icon; return MyMoodIcon ? <MyMoodIcon size={28} strokeWidth={2.2} /> : null; })()}
-              </div>
-              <span key={`${myMood}-label`} className="mood-hero-label">{moodLabel(currentUser, myMood)}</span>
-              <span key={`${myMood}-underline`} className="mood-hero-underline" />
-            </div>
-            <div className="mood-strip">
-              {Object.keys(MOODS).map((emoji) => {
-                const MoodIcon = MOODS[emoji].Icon;
-                const selected = emoji === myMood;
-                return (
-                  <button
-                    key={emoji}
-                    className={`mood-strip-btn ${selected ? 'selected' : ''}`}
-                    onClick={() => handleMoodSelect(emoji)}
-                    title={moodLabel(currentUser, emoji)}
-                    style={{ '--mood-color': MOODS[emoji].color }}
-                  >
-                    <MoodIcon size={17} strokeWidth={2.5} />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+      <MoodWheelModal
+        open={showMoodPicker}
+        onClose={() => setShowMoodPicker(false)}
+        currentMood={myMood}
+        currentUser={currentUser}
+        moodLabel={moodLabel}
+        onSelectMood={handleMoodSelect}
+      />
     </div>
   );
 }
