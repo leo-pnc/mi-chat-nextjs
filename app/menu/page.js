@@ -339,9 +339,6 @@ export default function MenuPage() {
                         Nuestra agenda
                       </span>
                     </div>
-                    <span className={`text-2xl text-[#FDF2F2] leading-tight block mt-0.5 ${dancingFont.className}`}>
-                      Nuestra agenda
-                    </span>
                   </div>
                 </div>
                 
