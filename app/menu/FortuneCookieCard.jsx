@@ -101,10 +101,12 @@ export default function FortuneCookieCard({ currentUser, partnerName, partnerDis
   }, [currentUser, partnerName, today]);
 
   useEffect(() => {
+    if (!currentUser || !partnerName) return;
     loadCookies();
 
+    const channelName = `daily-cookies-changes-${currentUser}-${Date.now()}`;
     const channel = supabase
-      .channel('daily-cookies-changes')
+      .channel(channelName)
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'daily_cookies', filter: `date=eq.${today}` },
