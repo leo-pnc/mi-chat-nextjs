@@ -3,18 +3,14 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, Heart, Camera, Image as ImageIcon, X, Trash2, ChevronLeft, ChevronRight,
-  Home as HomeIcon, MessageCircle, CalendarDays, Settings,
 } from "lucide-react";
 import { Dancing_Script } from "next/font/google";
 import { supabase } from "@/lib/supabaseClient";
 import { MOODS, getPartnerName } from "@/lib/config";
 import { useProfiles } from "@/lib/profiles";
 import { getIdentityOrRedirect } from "@/lib/identity";
-import { useTabSwipe } from "@/lib/useTabSwipe";
 
 const dancingFont = Dancing_Script({ subsets: ["latin"], weight: ["400", "600"] });
-
-const PARTNER_AVATAR = "https://images.unsplash.com/photo-1518199266791-5375a83190b7?q=80&w=200&auto=format&fit=crop";
 
 // Categorías (mismos tipos y colores que la agenda)
 const CATEGORIES = [
@@ -55,7 +51,6 @@ async function compressImage(file, maxSize = 1600, quality = 0.85) {
 
 export default function GaleriaPage() {
   const router = useRouter();
-  const swipeProps = useTabSwipe("/galeria");
 
   const [currentUser, setCurrentUser] = useState(null);
   const [partnerMood, setPartnerMood] = useState("?");
@@ -127,10 +122,11 @@ export default function GaleriaPage() {
       })();
     }
 
-    // Las fotos de tu pareja aparecen en vivo
+    // Las fotos de tu pareja aparecen en vivo (canal único para evitar colisiones)
+    const channelName = `photos-gallery-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const channel = supabase
-      .channel(`photos-gallery-${Date.now()}`)
-      .on('postgres_changes', { event: "*", schema: "public", table: "photos" }, () => loadPhotos())
+      .channel(channelName)
+      .on("postgres_changes", { event: "*", schema: "public", table: "photos" }, () => loadPhotos())
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
