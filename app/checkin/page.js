@@ -9,6 +9,12 @@ import {
 import { supabase } from '@/lib/supabaseClient';
 import { getIdentityOrRedirect } from '@/lib/identity';
 import { getPartnerName, CHECKIN_MOODS, getWeekStart, formatWeekLabel, getCheckinMood } from '@/lib/config';
+import { Dancing_Script } from 'next/font/google';
+
+const dancingFont = Dancing_Script({
+  subsets: ['latin'],
+  weight: ['400', '500'],
+});
 
 const WALLPAPER_ICONS = [Calendar, TrendingUp];
 const WALLPAPER_POSITIONS = [
@@ -26,16 +32,12 @@ const WALLPAPER_POSITIONS = [
   { top: '95%', left: '70%', rotate: 12, size: 22 },
 ];
 
-// Semana anterior a `weekStartStr` (mismo formato 'YYYY-MM-DD')
 function prevWeek(weekStartStr) {
   const d = new Date(`${weekStartStr}T00:00:00`);
   d.setDate(d.getDate() - 7);
   return d.toISOString().slice(0, 10);
 }
 
-// Racha de semanas CONSECUTIVAS donde ambos respondieron, contando hacia
-// atrás desde la última semana ya completa (si esta semana todavía está a
-// medias, no rompe la racha anterior, solo no la suma todavía).
 function computeStreak(weekMap, currentUser, partnerName) {
   const thisWeek = getWeekStart();
   const thisWeekEntries = weekMap[thisWeek];
@@ -59,13 +61,12 @@ function computeStreak(weekMap, currentUser, partnerName) {
 }
 
 function getSyncMessage(diff) {
-  if (diff === 0) return { title: 'Totalmente sincronizados', detail: 'Sienten exactamente lo mismo esta semana.', Icon: HeartHandshake };
-  if (diff === 1) return { title: 'Bastante alineados', detail: 'Están cerca, con algún matiz distinto.', Icon: Heart };
-  if (diff === 2) return { title: 'Un poco desalineados', detail: 'Puede valer la pena charlar cómo se sintió cada uno.', Icon: HeartCrack };
-  return { title: 'Bastante desalineados', detail: 'Vivieron la semana muy distinto — dedicarle un rato a hablarlo puede ayudar.', Icon: HeartCrack };
+  if (diff === 0) return { title: 'Totalmente sincronizados', detail: 'Sienten exactamente lo mismo esta semana.', Icon: HeartHandshake, accent: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' };
+  if (diff === 1) return { title: 'Bastante alineados', detail: 'Están cerca, con algún matiz distinto.', Icon: Heart, accent: 'border-[#F2879D]/40 bg-[#F2879D]/10 text-[#FFB3C1]' };
+  if (diff === 2) return { title: 'Un poco desalineados', detail: 'Puede valer la pena charlar cómo se sintió cada uno.', Icon: HeartCrack, accent: 'border-amber-500/40 bg-amber-500/10 text-amber-300' };
+  return { title: 'Bastante desalineados', detail: 'Vivieron la semana muy distinto — dedicarle un rato a hablarlo puede ayudar.', Icon: HeartCrack, accent: 'border-rose-500/40 bg-rose-500/10 text-rose-300' };
 }
 
-// Construye tramos continuos de puntos (corta el trazo donde falta un dato)
 function buildSegments(points) {
   const segments = [];
   let current = [];
@@ -86,7 +87,6 @@ const CHART_HEIGHT = 90;
 const CHART_PAD_Y = 12;
 
 function scoreToY(score) {
-  // score 1..5 -> y invertido dentro del área del gráfico
   return CHART_HEIGHT - CHART_PAD_Y - ((score - 1) / 4) * (CHART_HEIGHT - CHART_PAD_Y * 2);
 }
 
@@ -102,10 +102,7 @@ export default function CheckinPage() {
   const weekStart = getWeekStart();
   const partnerName = currentUser ? getPartnerName(currentUser) : null;
 
-  // El chequeo se responde los miércoles. Si se pasó el miércoles y todavía
-  // no respondiste esta semana, se habilita como "recuperatorio" el resto
-  // de la semana. Lunes/martes quedan bloqueados para no adelantarse.
-  const dayIndex = (new Date().getDay() + 6) % 7; // Lunes=0 ... Domingo=6
+  const dayIndex = (new Date().getDay() + 6) % 7;
   const isWednesday = dayIndex === 2;
 
   const loadCheckins = useCallback(async () => {
@@ -176,7 +173,6 @@ export default function CheckinPage() {
     await loadCheckins();
   }
 
-  // Agrupar por semana para la tendencia
   const weekMap = useMemo(() => {
     const map = {};
     checkins.forEach((c) => {
@@ -202,7 +198,6 @@ export default function CheckinPage() {
   const scoreDiff = bothAnsweredThisWeek ? Math.abs(myMoodDef.score - partnerMoodDef.score) : null;
   const syncInfo = scoreDiff !== null ? getSyncMessage(scoreDiff) : null;
 
-  // Datos del gráfico: últimas 8 semanas con datos, de más vieja a más nueva
   const chartWeeks = useMemo(() => orderedWeeks.slice(0, 8).slice().reverse(), [orderedWeeks]);
 
   const chart = useMemo(() => {
@@ -233,217 +228,284 @@ export default function CheckinPage() {
 
   if (loading || !currentUser) return null;
 
+  const activeMoodDef = getCheckinMood(selectedMood);
+  const activeMoodColor = activeMoodDef?.color || '#F2879D';
+
   return (
-    <div className="checkin-container">
-      <header className="checkin-header">
-        <button className="icon-only-btn" onClick={() => router.push('/menu')} title="Volver">
-          <ArrowLeft size={20} />
+    <div className="min-h-screen bg-[#121212] text-white font-sans relative overflow-x-hidden pb-12">
+      {/* Fondo sutil */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden opacity-[0.04]" aria-hidden="true">
+        {WALLPAPER_POSITIONS.map((p, i) => {
+          const WIcon = WALLPAPER_ICONS[i % WALLPAPER_ICONS.length];
+          return (
+            <WIcon
+              key={i}
+              size={p.size}
+              strokeWidth={1.75}
+              className="absolute text-[#95D2B3]"
+              style={{ top: p.top, left: p.left, transform: `rotate(${p.rotate}deg)` }}
+            />
+          );
+        })}
+      </div>
+
+      {/* Header */}
+      <header className="sticky top-0 z-20 flex items-center justify-between px-6 pt-6 pb-4 bg-[#121212]/90 backdrop-blur-md border-b border-zinc-800/70">
+        <button
+          onClick={() => router.push('/menu')}
+          title="Volver"
+          aria-label="Volver"
+          className="w-10 h-10 rounded-full bg-[#1C1C1E] border border-zinc-800 flex items-center justify-center text-zinc-300 active:scale-90 transition-transform"
+        >
+          <ArrowLeft size={19} />
         </button>
-        <div className="checkin-title-header inline-icon-text">
-          Chequeo semanal <CalendarCheck size={18} />
+
+        <div className="flex items-center gap-2">
+          <h1 className={`text-3xl text-[#FDF2F2] font-normal leading-none ${dancingFont.className}`}>
+            Chequeo semanal
+          </h1>
+          <CalendarCheck size={18} className="text-[#95D2B3] mt-1" />
         </div>
-        <div style={{ width: 32 }} />
+
+        <div className="w-10" />
       </header>
 
-      <div className="checkin-body">
-        <div className="checkin-wallpaper" aria-hidden="true">
-          {WALLPAPER_POSITIONS.map((p, i) => {
-            const WIcon = WALLPAPER_ICONS[i % WALLPAPER_ICONS.length];
-            return (
-              <WIcon
-                key={i}
-                size={p.size}
-                strokeWidth={1.75}
-                className="checkin-wallpaper-icon"
-                style={{ top: p.top, left: p.left, transform: `rotate(${p.rotate}deg)` }}
-              />
-            );
-          })}
-        </div>
+      {/* Contenido */}
+      <main className="relative z-10 px-6 pt-5 space-y-5">
+        {streak > 0 && (
+          <div className="flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+            <Flame size={20} className="text-amber-400 flex-shrink-0" fill="currentColor" fillOpacity={0.3} />
+            <span className="leading-snug">
+              <strong>{streak}</strong> semana{streak === 1 ? '' : 's'} seguida{streak === 1 ? '' : 's'} respondiendo los dos
+              {!currentComplete && ' — respondé esta semana para seguir la racha'}
+            </span>
+          </div>
+        )}
 
-        <div className="checkin-scroll-inner">
-          {streak > 0 && (
-            <div className="checkin-streak-banner">
-              <span className="checkin-streak-flame-wrap">
-                <span className="checkin-streak-flame-ember" />
-                <Flame size={22} className="checkin-streak-flame" fill="currentColor" fillOpacity={0.35} />
-              </span>
-              <span>
-                <strong>{streak}</strong> semana{streak === 1 ? '' : 's'} seguida{streak === 1 ? '' : 's'} respondiendo los dos
-                {!currentComplete && ' — respondé esta semana para seguir la racha'}
-              </span>
-            </div>
-          )}
+        {/* Tarjeta principal */}
+        <div className="rounded-3xl border border-zinc-800 bg-[#1C1C1E] p-5">
+          <h3 className="text-base font-medium text-[#FDF2F2] text-center">
+            ¿Cómo estamos como pareja esta semana?
+          </h3>
+          <p className="text-[11px] uppercase tracking-widest text-zinc-500 text-center mt-1 mb-5">
+            Semana del {formatWeekLabel(weekStart)}
+          </p>
 
-          <div className="checkin-card" style={{ '--mood-color': getCheckinMood(selectedMood)?.color || '#9b3fa0' }}>
-            <h3>¿Cómo estamos como pareja esta semana?</h3>
-            <p className="checkin-week-label">Semana del {formatWeekLabel(weekStart)}</p>
-
-            {canAnswer ? (
-              <>
-                <div className="mood-hero" style={{ '--mood-color': getCheckinMood(selectedMood)?.color || '#9b3fa0' }}>
-                  <div key={selectedMood || 'none'} className="mood-hero-icon">
-                    {(() => {
-                      const m = getCheckinMood(selectedMood);
-                      return m ? <m.Icon size={28} strokeWidth={2.2} /> : <Calendar size={26} strokeWidth={2.2} />;
-                    })()}
-                  </div>
-                  <span key={`${selectedMood}-label`} className="mood-hero-label">
-                    {getCheckinMood(selectedMood)?.text || 'Elegí cómo vienen'}
-                  </span>
-                  <span key={`${selectedMood}-underline`} className="mood-hero-underline" />
+          {canAnswer ? (
+            <>
+              <div className="flex flex-col items-center mb-5">
+                <div
+                  className="w-14 h-14 rounded-2xl flex items-center justify-center mb-2 border transition-colors duration-300"
+                  style={{
+                    backgroundColor: `${activeMoodColor}18`,
+                    borderColor: `${activeMoodColor}50`,
+                    color: activeMoodColor,
+                  }}
+                >
+                  {activeMoodDef ? <activeMoodDef.Icon size={28} strokeWidth={2.2} /> : <Calendar size={26} strokeWidth={2.2} />}
                 </div>
+                <span className="text-sm font-medium transition-colors duration-300" style={{ color: activeMoodColor }}>
+                  {activeMoodDef?.text || 'Elegí cómo vienen'}
+                </span>
+              </div>
 
-                <div className="mood-strip">
-                  {CHECKIN_MOODS.map((m) => (
+              <div className="flex justify-center gap-2.5 mb-5">
+                {CHECKIN_MOODS.map((m) => {
+                  const isSelected = selectedMood === m.key;
+                  return (
                     <button
                       key={m.key}
-                      className={`mood-strip-btn ${selectedMood === m.key ? 'selected' : ''}`}
                       onClick={() => setSelectedMood(m.key)}
                       title={m.text}
-                      style={{ '--mood-color': m.color }}
+                      className="w-11 h-11 rounded-full flex items-center justify-center border transition-all active:scale-90"
+                      style={{
+                        backgroundColor: isSelected ? `${m.color}25` : '#27272A',
+                        borderColor: isSelected ? m.color : 'rgba(255,255,255,0.08)',
+                        color: isSelected ? m.color : '#A1A1AA',
+                        transform: isSelected ? 'scale(1.1)' : 'scale(1)',
+                      }}
                     >
-                      <m.Icon size={19} strokeWidth={2.5} />
+                      <m.Icon size={19} strokeWidth={2.4} />
                     </button>
-                  ))}
-                </div>
-
-                <textarea
-                  className="checkin-comment"
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  placeholder="Comentario opcional... (¿qué estuvo bien? ¿qué mejorarías?)"
-                  rows={3}
-                />
-
-                <button
-                  className="checkin-submit-btn"
-                  onClick={submitCheckin}
-                  disabled={!selectedMood || saving}
-                >
-                  {myCheckinThisWeek ? 'Actualizar respuesta' : 'Enviar respuesta'}
-                </button>
-
-                <p className="checkin-partner-status">
-                  {partnerCheckinThisWeek ? (
-                    <span className="inline-icon-text">{partnerName} ya respondió esta semana <CircleCheck size={14} /></span>
-                  ) : (
-                    `${partnerName} todavía no respondió esta semana`
-                  )}
-                </p>
-              </>
-            ) : (
-              <div className="checkin-locked">
-                <div className="mood-hero" style={{ '--mood-color': myMoodDef?.color || '#9b3fa0' }}>
-                  <div className="mood-hero-icon">
-                    {myMoodDef ? <myMoodDef.Icon size={28} strokeWidth={2.2} /> : <Calendar size={26} strokeWidth={2.2} />}
-                  </div>
-                  <span className="mood-hero-label">{myMoodDef ? myMoodDef.text : 'Todavía sin responder'}</span>
-                  <span className="mood-hero-underline" />
-                </div>
-
-                {myCheckinThisWeek?.comment && (
-                  <p className="checkin-locked-comment">“{myCheckinThisWeek.comment}”</p>
-                )}
-
-                <p className="checkin-locked-note inline-icon-text">
-                  <Calendar size={14} />
-                  {myCheckinThisWeek
-                    ? 'Ya respondiste esta semana — el próximo chequeo se habilita el miércoles.'
-                    : 'Este chequeo se responde los miércoles. Volvé ese día para contarnos cómo vienen.'}
-                </p>
-
-                <p className="checkin-partner-status">
-                  {partnerCheckinThisWeek ? (
-                    <span className="inline-icon-text">{partnerName} ya respondió esta semana <CircleCheck size={14} /></span>
-                  ) : (
-                    `${partnerName} todavía no respondió esta semana`
-                  )}
-                </p>
+                  );
+                })}
               </div>
-            )}
-          </div>
 
-          {syncInfo && (
-            <div className={`checkin-sync-card sync-diff-${scoreDiff}`}>
-              <syncInfo.Icon size={26} className="checkin-sync-icon" />
-              <div className="checkin-sync-text">
-                <div className="checkin-sync-title">{syncInfo.title}</div>
-                <div className="checkin-sync-detail">{syncInfo.detail}</div>
+              <textarea
+                className="w-full rounded-2xl bg-[#121212] border border-zinc-800 px-4 py-3 text-sm text-[#FDF2F2] placeholder:text-zinc-500 focus:outline-none focus:border-[#F2879D]/60 resize-none mb-4"
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="Comentario opcional... (¿qué estuvo bien? ¿qué mejorarías?)"
+                rows={3}
+              />
+
+              <button
+                className="w-full py-3 rounded-full bg-[#F2879D] text-[#121212] font-semibold text-sm active:scale-[0.98] transition-transform disabled:opacity-40"
+                onClick={submitCheckin}
+                disabled={!selectedMood || saving}
+              >
+                {myCheckinThisWeek ? 'Actualizar respuesta' : 'Enviar respuesta'}
+              </button>
+
+              <p className="text-xs text-zinc-400 text-center mt-3">
+                {partnerCheckinThisWeek ? (
+                  <span className="inline-flex items-center gap-1.5 text-emerald-400">
+                    {partnerName} ya respondió esta semana <CircleCheck size={14} />
+                  </span>
+                ) : (
+                  `${partnerName} todavía no respondió esta semana`
+                )}
+              </p>
+            </>
+          ) : (
+            <div className="flex flex-col items-center text-center">
+              <div
+                className="w-14 h-14 rounded-2xl flex items-center justify-center mb-2 border"
+                style={{
+                  backgroundColor: `${myMoodDef?.color || '#95D2B3'}18`,
+                  borderColor: `${myMoodDef?.color || '#95D2B3'}50`,
+                  color: myMoodDef?.color || '#95D2B3',
+                }}
+              >
+                {myMoodDef ? <myMoodDef.Icon size={28} strokeWidth={2.2} /> : <Calendar size={26} strokeWidth={2.2} />}
+              </div>
+              <span className="text-sm font-medium mb-3" style={{ color: myMoodDef?.color || '#FDF2F2' }}>
+                {myMoodDef ? myMoodDef.text : 'Todavía sin responder'}
+              </span>
+
+              {myCheckinThisWeek?.comment && (
+                <p className="text-sm italic text-zinc-300 bg-[#121212] border border-zinc-800 rounded-2xl px-4 py-2.5 mb-4">
+                  “{myCheckinThisWeek.comment}”
+                </p>
+              )}
+
+              <p className="text-xs text-zinc-400 leading-relaxed inline-flex items-center justify-center gap-1.5 flex-wrap">
+                <Calendar size={13} className="text-zinc-500" />
+                {myCheckinThisWeek
+                  ? 'Ya respondiste esta semana — el próximo chequeo se habilita el miércoles.'
+                  : 'Este chequeo se responde los miércoles. Volvé ese día para contarnos cómo vienen.'}
+              </p>
+
+              <p className="text-xs text-zinc-400 mt-3">
+                {partnerCheckinThisWeek ? (
+                  <span className="inline-flex items-center gap-1.5 text-emerald-400">
+                    {partnerName} ya respondió esta semana <CircleCheck size={14} />
+                  </span>
+                ) : (
+                  `${partnerName} todavía no respondió esta semana`
+                )}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Sincronía */}
+        {syncInfo && (
+          <div className={`rounded-3xl border p-4 flex items-center gap-3.5 ${syncInfo.accent}`}>
+            <syncInfo.Icon size={24} className="flex-shrink-0" />
+            <div>
+              <div className="text-sm font-semibold text-[#FDF2F2]">{syncInfo.title}</div>
+              <div className="text-xs opacity-90 mt-0.5">{syncInfo.detail}</div>
+            </div>
+          </div>
+        )}
+
+        {/* Tendencia */}
+        <section className="rounded-3xl border border-zinc-800 bg-[#1C1C1E] p-5 space-y-4">
+          <h3 className="text-[11px] uppercase tracking-widest text-zinc-400 font-semibold">
+            Tendencia
+          </h3>
+
+          {orderedWeeks.length === 0 && (
+            <p className="text-xs text-zinc-500 text-center py-4">
+              Todavía no hay chequeos. ¡Esta puede ser la primera semana!
+            </p>
+          )}
+
+          {chart && (
+            <div>
+              <svg
+                className="w-full h-24 overflow-visible"
+                viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
+                preserveAspectRatio="none"
+              >
+                {[1, 2, 3, 4, 5].map((s) => (
+                  <line
+                    key={s}
+                    x1={0}
+                    x2={CHART_WIDTH}
+                    y1={scoreToY(s)}
+                    y2={scoreToY(s)}
+                    stroke="rgba(255,255,255,0.06)"
+                    strokeWidth={1}
+                  />
+                ))}
+
+                {chart.partnerSegments.map((seg, i) => (
+                  <polyline
+                    key={`p-${i}`}
+                    points={seg.map(([x, y]) => `${x},${y}`).join(' ')}
+                    fill="none"
+                    stroke="#95D2B3"
+                    strokeWidth={2.2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                ))}
+                {chart.partnerDots.map(([x, y], i) => (
+                  <circle key={`pd-${i}`} cx={x} cy={y} r={3} fill="#95D2B3" />
+                ))}
+
+                {chart.mySegments.map((seg, i) => (
+                  <polyline
+                    key={`m-${i}`}
+                    points={seg.map(([x, y]) => `${x},${y}`).join(' ')}
+                    fill="none"
+                    stroke="#F2879D"
+                    strokeWidth={2.2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                ))}
+                {chart.myDots.map(([x, y], i) => (
+                  <circle key={`md-${i}`} cx={x} cy={y} r={3} fill="#F2879D" />
+                ))}
+              </svg>
+
+              <div className="flex items-center justify-center gap-5 mt-3 text-[11px] text-zinc-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#F2879D]" /> Vos
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#95D2B3]" /> {partnerName}
+                </span>
               </div>
             </div>
           )}
 
-          <div className="checkin-trend">
-            <h3>Tendencia</h3>
-
-            {orderedWeeks.length === 0 && (
-              <p className="checkin-empty">Todavía no hay chequeos. ¡Esta puede ser la primera semana!</p>
-            )}
-
-            {chart && (
-              <div className="checkin-chart-wrap">
-                <svg
-                  className="checkin-chart"
-                  viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-                  preserveAspectRatio="none"
-                >
-                  {[1, 2, 3, 4, 5].map((s) => (
-                    <line
-                      key={s}
-                      x1={0}
-                      x2={CHART_WIDTH}
-                      y1={scoreToY(s)}
-                      y2={scoreToY(s)}
-                      className="checkin-chart-gridline"
-                    />
-                  ))}
-
-                  {chart.partnerSegments.map((seg, i) => (
-                    <polyline
-                      key={`p-${i}`}
-                      points={seg.map(([x, y]) => `${x},${y}`).join(' ')}
-                      className="checkin-chart-line partner"
-                    />
-                  ))}
-                  {chart.partnerDots.map(([x, y], i) => (
-                    <circle key={`pd-${i}`} cx={x} cy={y} r={3} className="checkin-chart-dot partner" />
-                  ))}
-
-                  {chart.mySegments.map((seg, i) => (
-                    <polyline
-                      key={`m-${i}`}
-                      points={seg.map(([x, y]) => `${x},${y}`).join(' ')}
-                      className="checkin-chart-line me"
-                    />
-                  ))}
-                  {chart.myDots.map(([x, y], i) => (
-                    <circle key={`md-${i}`} cx={x} cy={y} r={3} className="checkin-chart-dot me" />
-                  ))}
-                </svg>
-
-                <div className="checkin-chart-legend">
-                  <span className="checkin-legend-item"><span className="checkin-legend-dot me" /> Vos</span>
-                  <span className="checkin-legend-item"><span className="checkin-legend-dot partner" /> {partnerName}</span>
-                </div>
-              </div>
-            )}
-
+          <div className="space-y-2.5 pt-2">
             {orderedWeeks.map((week) => {
               const entries = weekMap[week];
               return (
-                <div key={week} className="checkin-week-row">
-                  <div className="checkin-week-row-label">{formatWeekLabel(week)}</div>
-                  <div className="checkin-week-row-entries">
+                <div key={week} className="rounded-2xl bg-[#121212] border border-zinc-800/80 p-3.5">
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold mb-2">
+                    {formatWeekLabel(week)}
+                  </div>
+                  <div className="space-y-1.5">
                     {[currentUser, partnerName].map((name) => {
                       const entry = entries[name];
+                      const m = entry ? getCheckinMood(entry.mood) : null;
                       return (
-                        <div key={name} className="checkin-week-entry">
-                          <span className="checkin-week-entry-name">{name === currentUser ? 'Vos' : name}</span>
-                          <span className="checkin-week-entry-mood">
-                            {entry ? (() => { const m = getCheckinMood(entry.mood); return m ? <m.Icon size={16} style={{ color: m.color }} /> : entry.mood; })() : '—'}
+                        <div key={name} className="flex items-start gap-2.5 text-xs">
+                          <span className="text-zinc-400 w-14 flex-shrink-0 font-medium">
+                            {name === currentUser ? 'Vos' : name}
                           </span>
-                          {entry?.comment && <span className="checkin-week-entry-comment">{entry.comment}</span>}
+                          <span className="flex-shrink-0 mt-0.5 text-zinc-500">
+                            {m ? <m.Icon size={15} style={{ color: m.color }} /> : entry ? entry.mood : '—'}
+                          </span>
+                          {entry?.comment && (
+                            <span className="text-zinc-300 leading-snug">{entry.comment}</span>
+                          )}
                         </div>
                       );
                     })}
@@ -452,8 +514,8 @@ export default function CheckinPage() {
               );
             })}
           </div>
-        </div>
-      </div>
+        </section>
+      </main>
     </div>
   );
 }

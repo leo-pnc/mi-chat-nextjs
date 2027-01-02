@@ -6,6 +6,12 @@ import { ArrowLeft, Star, Handshake } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { getIdentityOrRedirect } from '@/lib/identity';
 import { TOPIC_CHATS, CHAT_TITLES, CHAT_ICONS } from '@/lib/config';
+import { Dancing_Script } from 'next/font/google';
+
+const dancingFont = Dancing_Script({
+  subsets: ['latin'],
+  weight: ['400', '500'],
+});
 
 const WALLPAPER_ICONS = [Star, Handshake];
 const WALLPAPER_POSITIONS = [
@@ -82,65 +88,99 @@ export default function AgreementsPage() {
   if (loading || !currentUser) return null;
 
   return (
-    <div className="agreements-container">
-      <header className="agreements-header">
-        <button className="icon-only-btn" onClick={() => router.back()} title="Volver">
-          <ArrowLeft size={20} />
+    <div className="min-h-screen bg-[#121212] text-white font-sans relative overflow-x-hidden pb-10">
+      {/* Fondo sutil con íconos */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden opacity-[0.04]" aria-hidden="true">
+        {WALLPAPER_POSITIONS.map((p, i) => {
+          const WIcon = WALLPAPER_ICONS[i % WALLPAPER_ICONS.length];
+          return (
+            <WIcon
+              key={i}
+              size={p.size}
+              strokeWidth={1.75}
+              className="absolute text-[#F2879D]"
+              style={{ top: p.top, left: p.left, transform: `rotate(${p.rotate}deg)` }}
+            />
+          );
+        })}
+      </div>
+
+      {/* Header */}
+      <header className="sticky top-0 z-20 flex items-center justify-between px-6 pt-6 pb-4 bg-[#121212]/90 backdrop-blur-md border-b border-zinc-800/70">
+        <button
+          onClick={() => router.back()}
+          title="Volver"
+          aria-label="Volver"
+          className="w-10 h-10 rounded-full bg-[#1C1C1E] border border-zinc-800 flex items-center justify-center text-zinc-300 active:scale-90 transition-transform"
+        >
+          <ArrowLeft size={19} />
         </button>
-        <div className="agreements-title-header inline-icon-text">
-          Acuerdos <Star size={18} />
+
+        <div className="flex items-center gap-2">
+          <h1 className={`text-3xl text-[#FDF2F2] font-normal leading-none ${dancingFont.className}`}>
+            Acuerdos
+          </h1>
+          <Star size={18} className="text-[#FCD34D] mt-1" fill="currentColor" fillOpacity={0.25} />
         </div>
-        <div style={{ width: 32 }} />
+
+        <div className="w-10" />
       </header>
 
-      <div className="agreements-body">
-        <div className="agreements-wallpaper" aria-hidden="true">
-          {WALLPAPER_POSITIONS.map((p, i) => {
-            const WIcon = WALLPAPER_ICONS[i % WALLPAPER_ICONS.length];
-            return (
-              <WIcon
-                key={i}
-                size={p.size}
-                strokeWidth={1.75}
-                className="agreements-wallpaper-icon"
-                style={{ top: p.top, left: p.left, transform: `rotate(${p.rotate}deg)` }}
-              />
-            );
-          })}
-        </div>
-        <div className="agreements-scroll-inner">
-        {agreements.length === 0 && (
-          <p className="agreements-empty inline-icon-text">
-            Todavía no marcaron ningún mensaje como importante. Tocá la estrella <Star size={14} /> en un mensaje
-            de cualquier chat para guardarlo acá como un acuerdo.
-          </p>
-        )}
-
-        {agreements.map((msg) => (
-          <div key={msg.id} className="agreement-card">
-            <div className="agreement-meta">
-              <span className="agreement-chat-tag inline-icon-text">
-                {(() => { const TopicIcon = CHAT_ICONS[msg.chat_id]; return TopicIcon ? <TopicIcon size={14} /> : null; })()} {CHAT_TITLES[msg.chat_id] || msg.chat_id}
-              </span>
-              <span className="agreement-date">
-                {new Date(msg.created_at).toLocaleDateString('es-AR', {
-                  day: '2-digit',
-                  month: 'short',
-                  year: 'numeric',
-                })}
-              </span>
+      {/* Contenido */}
+      <main className="relative z-10 px-6 pt-5 space-y-4">
+        {agreements.length === 0 ? (
+          <div className="rounded-3xl border border-zinc-800 bg-[#1C1C1E] p-7 text-center mt-8">
+            <div className="w-12 h-12 rounded-2xl bg-[#967454]/20 border border-[#967454]/40 text-[#FCD34D] flex items-center justify-center mx-auto mb-3">
+              <Star size={22} />
             </div>
-            <div className="agreement-text">{msg.text}</div>
-            <div className="agreement-footer">
-              <span className="agreement-sender">— {msg.sender}</span>
-              <button className="agreement-unmark-btn inline-icon-text" onClick={() => unmark(msg.id)} title="Quitar de acuerdos">
-                Quitar <Star size={13} />
-              </button>
-            </div>
+            <p className="text-sm text-zinc-300 leading-relaxed">
+              Todavía no marcaron ningún mensaje como importante.
+            </p>
+            <p className="text-xs text-zinc-500 mt-2 inline-flex items-center justify-center gap-1 flex-wrap">
+              Tocá la estrella <Star size={12} className="text-[#FCD34D]" /> en un mensaje de cualquier chat para guardarlo acá como un acuerdo.
+            </p>
           </div>
-        ))}
-        </div>
-      </div>
+        ) : (
+          agreements.map((msg) => {
+            const TopicIcon = CHAT_ICONS[msg.chat_id];
+            return (
+              <div
+                key={msg.id}
+                className="rounded-3xl border border-zinc-800 bg-[#1C1C1E] p-5 shadow-sm transition-colors"
+              >
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#967454]/20 border border-[#967454]/40 text-[11px] font-medium text-[#F3E5CE]">
+                    {TopicIcon && <TopicIcon size={13} />}
+                    {CHAT_TITLES[msg.chat_id] || msg.chat_id}
+                  </span>
+                  <span className="text-[11px] text-zinc-500">
+                    {new Date(msg.created_at).toLocaleDateString('es-AR', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </span>
+                </div>
+
+                <p className="text-[15px] text-[#FDF2F2] leading-relaxed mb-4">
+                  {msg.text}
+                </p>
+
+                <div className="flex items-center justify-between pt-3 border-t border-zinc-800/80">
+                  <span className="text-xs text-zinc-400 italic">— {msg.sender}</span>
+                  <button
+                    onClick={() => unmark(msg.id)}
+                    title="Quitar de acuerdos"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-800/70 hover:bg-zinc-800 text-[11px] font-medium text-zinc-300 hover:text-[#F2879D] active:scale-95 transition-all"
+                  >
+                    Quitar <Star size={12} />
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </main>
     </div>
   );
 }
