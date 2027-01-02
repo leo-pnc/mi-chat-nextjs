@@ -232,7 +232,7 @@ export default function CheckinPage() {
   const activeMoodColor = activeMoodDef?.color || '#F2879D';
 
   return (
-    <div className="min-h-screen bg-[#121212] text-white font-sans relative overflow-x-hidden pb-12">
+    <div className="h-[100dvh] overflow-y-auto bg-[#121212] text-white font-sans relative overflow-x-hidden pb-12">
       {/* Fondo sutil */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden opacity-[0.04]" aria-hidden="true">
         {WALLPAPER_POSITIONS.map((p, i) => {
