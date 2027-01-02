@@ -5,8 +5,8 @@ export default function manifest() {
     description: 'Chat privado para dos personas',
     start_url: '/',
     display: 'standalone',
-    background_color: '#0a0712',
-    theme_color: '#1c1330',
+    background_color: '#121212',
+    theme_color: '#121212',
     orientation: 'portrait',
     icons: [
       {
