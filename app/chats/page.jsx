@@ -1,12 +1,11 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Heart, Search, ChevronRight, Check, CheckCheck, Star, X, Home as HomeIcon, Image as ImageIcon, MessageCircle, CalendarDays } from "lucide-react";
+import { Heart, Search, ChevronRight, Check, CheckCheck, Star, X, Home as HomeIcon, Image as ImageIcon, MessageCircle, CalendarDays, Settings } from "lucide-react";
 import { Dancing_Script } from "next/font/google";
 import { supabase } from "@/lib/supabaseClient";
 import { MOODS, getPartnerName, TOPIC_CHATS, CHAT_TITLES, CHAT_ICONS, CHAT_COLORS, formatPreviewText } from "@/lib/config";
 import { formatPreviewTime } from "@/lib/dateFormat";
-import MoodNavButton from "@/app/MoodNavButton";
 import { useProfiles } from "@/lib/profiles";
 import { getIdentityOrRedirect } from "@/lib/identity";
 
@@ -341,7 +340,10 @@ export default function ChatsPage() {
           <CalendarDays size={20} />
           <span className="text-[9px] font-medium">Agenda</span>
         </button>
-        <MoodNavButton />
+        <button onClick={() => router.push("/configuracion")} className="flex flex-col items-center gap-1 text-zinc-500 hover:text-[#F4D1D1] transition-colors">
+          <Settings size={20} />
+          <span className="text-[9px] font-medium">Ajustes</span>
+        </button>
       </nav>
     </div>
   );

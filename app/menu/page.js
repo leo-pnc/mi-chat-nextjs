@@ -323,11 +323,16 @@ export default function MenuPage() {
         {/* Lado Derecho: Perfil de Pareja Minimalista */}
         <div className="flex items-center gap-2.5">
           <button
-            onClick={() => router.push('/configuracion')}
-            aria-label="Configuración"
-            className="w-10 h-10 rounded-full bg-[#1C1C1E] border border-zinc-800/80 flex items-center justify-center text-zinc-300 active:scale-90 transition-transform mr-1"
+            onClick={() => setShowMoodPicker(true)}
+            aria-label="Ánimo"
+            title="Ánimo"
+            className="w-10 h-10 rounded-full bg-[#1C1C1E] border border-zinc-800/80 flex items-center justify-center active:scale-90 transition-transform mr-1"
+            style={{ color: MOODS[myMood]?.color || '#71717a' }}
           >
-            <Settings size={18} />
+            {(() => {
+              const MyMoodIcon = MOODS[myMood]?.Icon;
+              return MyMoodIcon ? <MyMoodIcon size={18} strokeWidth={2.5} /> : <Heart size={18} />;
+            })()}
           </button>
           
           {/* Foto Cuadrada con Bordes Redondos */}
@@ -592,17 +597,10 @@ export default function MenuPage() {
           <span className="text-[9px] font-medium">Agenda</span>
         </button>
         
-        {/* BOTÓN DE ÁNIMO (Dinámico) */}
-        <button 
-          onClick={() => setShowMoodPicker(true)} 
-          className="flex flex-col items-center gap-1 transition-colors active:scale-95"
-          style={{ color: MOODS[myMood]?.color || '#71717a' }}
-        >
-          {(() => { 
-            const MyMoodIcon = MOODS[myMood]?.Icon; 
-            return MyMoodIcon ? <MyMoodIcon size={20} strokeWidth={2.5} /> : <Heart size={20} />; 
-          })()}
-          <span className="text-[9px] font-medium text-zinc-500">Ánimo</span>
+        {/* BOTÓN DE AJUSTES */}
+        <button onClick={() => router.push('/configuracion')} className="flex flex-col items-center gap-1 text-zinc-500 hover:text-[#F4D1D1] transition-colors">
+          <Settings size={20} />
+          <span className="text-[9px] font-medium">Ajustes</span>
         </button>
       </nav>
 

@@ -3,12 +3,11 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, Heart, Camera, Image as ImageIcon, X, Trash2, ChevronLeft, ChevronRight,
-  Home as HomeIcon, MessageCircle, CalendarDays,
+  Home as HomeIcon, MessageCircle, CalendarDays, Settings,
 } from "lucide-react";
 import { Dancing_Script } from "next/font/google";
 import { supabase } from "@/lib/supabaseClient";
 import { MOODS, getPartnerName } from "@/lib/config";
-import MoodNavButton from "@/app/MoodNavButton";
 import { useProfiles } from "@/lib/profiles";
 import { getIdentityOrRedirect } from "@/lib/identity";
 
@@ -386,7 +385,10 @@ export default function GaleriaPage() {
           <CalendarDays size={20} />
           <span className="text-[9px] font-medium">Agenda</span>
         </button>
-        <MoodNavButton />
+        <button onClick={() => router.push("/configuracion")} className="flex flex-col items-center gap-1 text-zinc-500 hover:text-[#F4D1D1] transition-colors">
+          <Settings size={20} />
+          <span className="text-[9px] font-medium">Ajustes</span>
+        </button>
       </nav>
 
       {/* HOJA: AGREGAR FOTO */}

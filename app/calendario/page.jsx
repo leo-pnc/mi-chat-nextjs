@@ -1,9 +1,8 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Bell, CalendarHeart, Heart, Plus, ArrowRight, Plane, Film, Gift, Coffee, Home as HomeIcon, Image as ImageIcon, MessageCircle, CalendarDays, X, Clock, Calendar, Sparkles, Tag, Timer, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Bell, CalendarHeart, Heart, Plus, ArrowRight, Plane, Film, Gift, Coffee, Home as HomeIcon, Image as ImageIcon, MessageCircle, CalendarDays, X, Clock, Calendar, Sparkles, Tag, Timer, Trash2, Settings } from "lucide-react";
 import { Dancing_Script } from 'next/font/google';
-import MoodNavButton from "@/app/MoodNavButton";
 import { useProfiles } from "@/lib/profiles";
 import { getIdentityOrRedirect } from "@/lib/identity";
 
@@ -501,7 +500,10 @@ export default function CalendarioPage() {
           <CalendarDays size={20} />
           <span className="text-[9px] font-medium">Agenda</span>
         </button>
-        <MoodNavButton />
+        <button onClick={() => router.push("/configuracion")} className="flex flex-col items-center gap-1 text-zinc-500 hover:text-[#F4D1D1] transition-colors">
+          <Settings size={20} />
+          <span className="text-[9px] font-medium">Ajustes</span>
+        </button>
       </nav>
 
       {/* BOTTOM SHEET: NUEVO EVENTO */}
