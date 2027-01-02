@@ -90,10 +90,21 @@ export default function MoodWheelModal({
   };
 
   const jumpToIndex = (idx) => {
-    const targetRot = -idx * stepAngle;
+    const currentRot = rotationRef.current;
+    // Ángulo objetivo normalizado entre 0 y 360
+    const desiredMod = ((-idx * stepAngle) % 360 + 360) % 360;
+    const currentMod = ((currentRot % 360) + 360) % 360;
+
+    // Diferencia por el camino más corto (-180° a +180°)
+    let delta = desiredMod - currentMod;
+    if (delta > 180) delta -= 360;
+    if (delta < -180) delta += 360;
+
+    const targetRot = currentRot + delta;
     rotationRef.current = targetRot;
     setRotation(targetRot);
     setSelectedIndex(idx);
+
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
       navigator.vibrate(15);
     }
