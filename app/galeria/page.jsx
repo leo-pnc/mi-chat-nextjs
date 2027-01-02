@@ -129,8 +129,8 @@ export default function GaleriaPage() {
 
     // Las fotos de tu pareja aparecen en vivo
     const channel = supabase
-      .channel("photos-gallery")
-      .on("postgres_changes", { event: "*", schema: "public", table: "photos" }, () => loadPhotos())
+      .channel(`photos-gallery-${Date.now()}`)
+      .on('postgres_changes', { event: "*", schema: "public", table: "photos" }, () => loadPhotos())
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
