@@ -67,8 +67,25 @@ export default function ChatsPage() {
       s.lastMessage = msg;
       if (msg.sender === partnerName && !msg.read) s.unreadCount += 1;
     });
-    setChatsSummary(summary);
-    setCache("chatsSummary", summary);
+
+    setChatsSummary((prev) => {
+      const changed = TOPIC_CHATS.some((key) => {
+        const a = prev[key];
+        const b = summary[key];
+        if (!a || !b) return true;
+        return (
+          a.lastMessage?.id !== b.lastMessage?.id ||
+          a.lastMessage?.text !== b.lastMessage?.text ||
+          a.lastMessage?.read !== b.lastMessage?.read ||
+          a.lastMessage?.delivered !== b.lastMessage?.delivered ||
+          a.lastMessage?.deleted !== b.lastMessage?.deleted ||
+          a.unreadCount !== b.unreadCount
+        );
+      });
+      if (!changed) return prev;
+      setCache("chatsSummary", summary);
+      return summary;
+    });
   }, [partnerName]);
 
   useEffect(() => {
