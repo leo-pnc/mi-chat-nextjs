@@ -1,5 +1,6 @@
 'use client';
 
+import FortuneCookieCard from '@/app/components/FortuneCookieCard';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarCheck, Star, Image as ImageIcon, MessageCircle, Heart, Home, CalendarDays, Settings } from 'lucide-react';
@@ -34,13 +35,6 @@ const TWINKLE_DOTS = [
   { top: 18, left: 95, size: 2, color: 'var(--dust)', duration: 5.8, delay: 0.1 },
 ];
 
-const FORTUNES = [
-  "Las mejores cosas de la vida también se disfrutan en pareja.",
-  "Hoy es un gran día para recordarte lo mucho que te amo.",
-  "Tu sonrisa es mi parte favorita de la rutina.",
-  "Gracias por hacer que lo ordinario se vuelva extraordinario.",
-  "Vale por un abrazo de 20 segundos apenas nos veamos."
-];
 
 const getFormattedDate = () => {
   return new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
@@ -113,10 +107,6 @@ export default function MenuPage() {
     const [y, m, d] = dateStr.split('-');
     return new Date(parseInt(y), parseInt(m) - 1, parseInt(d)).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
   };
-
-  // --- ESTADOS PARA LA GALLETA ---
-  const [cookieText, setCookieText] = useState('Tocá para abrir tu galleta de hoy');
-  const [cookieOpened, setCookieOpened] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -480,21 +470,6 @@ export default function MenuPage() {
           );
         })()}
 
-        {/* WIDGET GALLETA DE LA SUERTE */}
-        <div 
-          onClick={openCookie}
-          className={`rounded-3xl p-5 border flex gap-4 items-center transition-all duration-300 ${cookieOpened ? 'bg-[#1C1C1E] border-zinc-800' : 'bg-[#967454]/20 border-[#967454] cursor-pointer active:scale-[0.98]'}`}
-        >
-          <div className="text-5xl drop-shadow-lg">{cookieOpened ? '🥠✨' : '🥠'}</div>
-          <div className="flex-1">
-            <h3 className="text-[10px] tracking-widest uppercase text-[#F4D1D1] font-semibold mb-1">
-              {cookieOpened ? 'Mensaje del día' : 'Galleta de la suerte'}
-            </h3>
-            <p className={`text-sm font-serif italic mb-2 leading-snug ${cookieOpened ? 'text-zinc-200' : 'text-zinc-400'}`}>
-              "{cookieText}"
-            </p>
-          </div>
-        </div>
 
       </main>
 
