@@ -36,7 +36,6 @@ const TWINKLE_DOTS = [
   { top: 18, left: 95, size: 2, color: 'var(--dust)', duration: 5.8, delay: 0.1 },
 ];
 
-
 const getFormattedDate = () => {
   return new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
 };
@@ -107,8 +106,6 @@ export default function MenuPage() {
     return new Date(parseInt(y), parseInt(m) - 1, parseInt(d)).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
   };
 
-
-  
   useEffect(() => {
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
@@ -174,28 +171,6 @@ export default function MenuPage() {
     };
   }, [currentUser, partnerName, markMyMessagesDelivered]);
 
-  // --- LÓGICA DE LA GALLETA ---
-  useEffect(() => {
-    const today = new Date().toISOString().split('T')[0];
-    const lastDate = localStorage.getItem('tecito_cookie_date');
-    const savedMsg = localStorage.getItem('tecito_cookie_msg');
-    
-    if (lastDate === today && savedMsg) {
-      setCookieText(savedMsg);
-      setCookieOpened(true);
-    }
-  }, []);
-
-  const openCookie = () => {
-    if (cookieOpened) return;
-    const today = new Date().toISOString().split('T')[0];
-    const msg = FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
-    localStorage.setItem('tecito_cookie_date', today);
-    localStorage.setItem('tecito_cookie_msg', msg);
-    setCookieText(msg);
-    setCookieOpened(true);
-  };
-
   async function handleMoodSelect(emoji) {
     setMyMood(emoji);
     await supabase.from('user_status').upsert({ user_name: currentUser, mood: emoji, updated_at: new Date().toISOString() });
@@ -221,7 +196,7 @@ export default function MenuPage() {
       </div>
 
       {/* HEADER TECITO */}
-      <header className="flex justify-between items-center px-6 pt-10 pb-4 relative z-10">
+      <header className="flex justify-between items-center px-6 pt-6 pb-2 relative z-10">
         
         {/* Lado Izquierdo: Título y Corazón */}
         <div className="flex items-center">
@@ -304,11 +279,11 @@ export default function MenuPage() {
         </div>
       </header>
 
-      <main className="px-6 space-y-6 relative z-10">
+      <main className="px-6 space-y-3.5 relative z-10">
         
         {/* HERO BANNER CARRUSEL (Swipeable) */}
         <div 
-          className="relative w-full h-52 rounded-[32px] overflow-hidden shadow-2xl mt-2 border border-zinc-800/50 transition-all"
+          className="relative w-full h-44 rounded-[32px] overflow-hidden shadow-2xl mt-2 border border-zinc-800/50 transition-all"
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
@@ -405,27 +380,25 @@ export default function MenuPage() {
           </div>
         </div>
 
-        {/* GRILLA DE MÓDULOS */}
-        <div className="grid grid-cols-4 gap-3">
-          <button onClick={() => router.push('/galeria')} className="bg-[#6E5A63] p-3 rounded-2xl flex flex-col items-center justify-center text-center gap-1.5 aspect-square active:scale-95 transition-transform">
-            <ImageIcon size={22} className="text-zinc-100" />
-            <span className="block font-medium text-[11px]">Fotos</span>
-          </button>
-          
-          <button onClick={() => router.push('/chats')} className="bg-[#8A5A5C] p-3 rounded-2xl flex flex-col items-center justify-center text-center gap-1.5 aspect-square active:scale-95 transition-transform">
-            <MessageCircle size={22} className="text-zinc-100" />
-            <span className="block font-medium text-[11px]">Chat</span>
+        {/* GRILLA DE ACCESOS RÁPIDOS */}
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            onClick={() => router.push('/agreements')}
+            className="bg-[#967454] px-4 py-3 rounded-2xl flex items-center justify-center gap-2.5 active:scale-95 transition-transform"
+          >
+            <Star size={18} className="text-zinc-100" />
+            <span className="font-medium text-xs">Acuerdos</span>
           </button>
 
-          <button onClick={() => router.push('/agreements')} className="bg-[#967454] p-3 rounded-2xl flex flex-col items-center justify-center text-center gap-1.5 aspect-square active:scale-95 transition-transform">
-            <Star size={22} className="text-zinc-100" />
-            <span className="block font-medium text-[11px]">Acuerdos</span>
-          </button>
-
-          <button onClick={() => router.push('/checkin')} className="bg-[#5D6B5A] p-3 rounded-2xl flex flex-col items-center justify-center text-center gap-1.5 aspect-square active:scale-95 transition-transform relative">
-            <CalendarCheck size={22} className="text-zinc-100" />
-            {!checkinDoneThisWeek && <div className="absolute top-2 right-2 w-2 h-2 bg-rose-500 rounded-full" />}
-            <span className="block font-medium text-[11px]">Chequeo</span>
+          <button
+            onClick={() => router.push('/checkin')}
+            className="bg-[#5D6B5A] px-4 py-3 rounded-2xl flex items-center justify-center gap-2.5 active:scale-95 transition-transform relative"
+          >
+            <CalendarCheck size={18} className="text-zinc-100" />
+            {!checkinDoneThisWeek && (
+              <div className="absolute top-2.5 right-3 w-2 h-2 bg-rose-500 rounded-full" />
+            )}
+            <span className="font-medium text-xs">Chequeo</span>
           </button>
         </div>
 
@@ -438,7 +411,7 @@ export default function MenuPage() {
           return (
             <div
               onClick={() => router.push('/configuracion')}
-              className="rounded-3xl p-5 border border-zinc-800 bg-[#1C1C1E] flex items-center gap-4 cursor-pointer active:scale-[0.98] transition-transform"
+              className="rounded-3xl p-3.5 border border-zinc-800 bg-[#1C1C1E] flex items-center gap-4 cursor-pointer active:scale-[0.98] transition-transform"
             >
               <img src={avatarOf(partnerName)} alt={partnerName} className="w-12 h-12 rounded-2xl object-cover flex-shrink-0 border border-zinc-700" />
               <div className="min-w-0">
@@ -463,7 +436,6 @@ export default function MenuPage() {
           partnerName={partnerName}
           partnerDisplayName={nameOf(partnerName)}
         />
-
 
       </main>
 
