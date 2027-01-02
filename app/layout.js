@@ -2,6 +2,7 @@ import './globals.css';
 import ViewportHeightFix from './ViewportHeightFix';
 import ServiceWorkerRegister from './ServiceWorkerRegister';
 import AccentApplier from './AccentApplier';
+import BottomNav from './components/BottomNav';
 
 export const metadata = {
   title: 'Chat Pareja',
@@ -35,6 +36,13 @@ export default function RootLayout({ children }) {
         <ServiceWorkerRegister />
         <AccentApplier />
         {children}
+        <body>
+        <ViewportHeightFix />
+        <ServiceWorkerRegister />
+        <AccentApplier />
+        {children}
+        <BottomNav />
+      </body>
       </body>
     </html>
   );

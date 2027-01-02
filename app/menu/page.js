@@ -443,36 +443,6 @@ export default function MenuPage() {
 
       </main>
 
-      {/* NAVEGACIÓN INFERIOR (Bottom Nav) */}
-      <nav {...swipeProps} className="fixed bottom-0 left-0 w-full bg-[#121212]/95 backdrop-blur-md border-t border-zinc-800/80 px-6 py-3 flex justify-between items-center z-40 pb-safe">
-        <button className="flex flex-col items-center gap-1 text-[#F4D1D1]">
-          <Home size={20} />
-          <span className="text-[9px] font-medium">Inicio</span>
-        </button>
-        
-        <button onClick={() => router.push('/galeria')} className="flex flex-col items-center gap-1 text-zinc-500 hover:text-[#F4D1D1] transition-colors">
-          <ImageIcon size={20} />
-          <span className="text-[9px] font-medium">Fotos</span>
-        </button>
-        
-        <button onClick={() => router.push('/chats')} className="flex flex-col items-center gap-1 text-zinc-500 hover:text-[#F4D1D1] transition-colors relative">
-          <MessageCircle size={20} />
-          <span className="text-[9px] font-medium">Chat</span>
-        </button>
-
-        {/* NUEVO BOTÓN: CALENDARIO */}
-        <button onClick={() => router.push('/calendario')} className="flex flex-col items-center gap-1 text-zinc-500 hover:text-[#F4D1D1] transition-colors relative">
-          <CalendarDays size={20} />
-          <span className="text-[9px] font-medium">Agenda</span>
-        </button>
-        
-        {/* BOTÓN DE AJUSTES */}
-        <button onClick={() => router.push('/configuracion')} className="flex flex-col items-center gap-1 text-zinc-500 hover:text-[#F4D1D1] transition-colors">
-          <Settings size={20} />
-          <span className="text-[9px] font-medium">Ajustes</span>
-        </button>
-      </nav>
-
       <MoodWheelModal
         open={showMoodPicker}
         onClose={() => setShowMoodPicker(false)}

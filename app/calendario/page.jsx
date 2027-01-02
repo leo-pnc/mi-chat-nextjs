@@ -482,32 +482,6 @@ export default function CalendarioPage() {
         <Plus size={28} strokeWidth={2.5} />
       </button>
 
-      {/* ========================================= */}
-      {/* NAVEGACIÓN INFERIOR Y BOTTOM SHEET        */}
-      {/* ========================================= */}
-      <nav {...swipeProps} className="fixed bottom-0 left-0 w-full bg-[#121212]/95 backdrop-blur-md border-t border-zinc-800/80 px-6 py-3 flex justify-between items-center z-20 pb-safe">
-        <button onClick={() => router.push('/menu')} className="flex flex-col items-center gap-1 text-zinc-500 hover:text-[#F4D1D1] transition-colors">
-          <HomeIcon size={20} />
-          <span className="text-[9px] font-medium">Inicio</span>
-        </button>
-        <button onClick={() => router.push('/galeria')} className="flex flex-col items-center gap-1 text-zinc-500 hover:text-[#F4D1D1] transition-colors">
-          <ImageIcon size={20} />
-          <span className="text-[9px] font-medium">Fotos</span>
-        </button>
-        <button onClick={() => router.push('/chats')} className="flex flex-col items-center gap-1 text-zinc-500 hover:text-[#F4D1D1] transition-colors relative">
-          <MessageCircle size={20} />
-          <span className="text-[9px] font-medium">Chat</span>
-        </button>
-        <button className="flex flex-col items-center gap-1 text-[#F2879D]">
-          <CalendarDays size={20} />
-          <span className="text-[9px] font-medium">Agenda</span>
-        </button>
-        <button onClick={() => router.push("/configuracion")} className="flex flex-col items-center gap-1 text-zinc-500 hover:text-[#F4D1D1] transition-colors">
-          <Settings size={20} />
-          <span className="text-[9px] font-medium">Ajustes</span>
-        </button>
-      </nav>
-
       {/* BOTTOM SHEET: NUEVO EVENTO */}
       {(showAddEvent || isClosing) && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end">

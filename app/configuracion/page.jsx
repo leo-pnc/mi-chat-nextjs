@@ -3,7 +3,6 @@ import { User, Heart, Bell, Palette, Lightbulb, Lock, Sparkles } from "lucide-re
 import { useSettings } from "@/lib/useSettings";
 import { CREATOR_NAME, APP_VERSION } from "@/lib/profiles";
 import { Shell, Section, MenuItem, dancingFont } from "./ui";
-import TabBar from "../TabBar";
 
 export default function ConfiguracionPage() {
   const s = useSettings();
@@ -58,8 +57,6 @@ export default function ConfiguracionPage() {
           Hecho con ♡ por {CREATOR_NAME} · © {new Date().getFullYear()} Todos los derechos reservados
         </p>
       </div>
-
-      <TabBar active="/configuracion" />
     </Shell>
   );
 }
