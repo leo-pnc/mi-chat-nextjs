@@ -278,41 +278,58 @@ export default function MenuPage() {
           </svg>
         </div>
         
-        {/* Lado Derecho: Perfil de Pareja Minimalista */}
-        <div className="flex items-center gap-2.5">
+        {/* Lado Derecho: Píldora de Estado (Tu ánimo | Foto y ánimo de tu pareja) */}
+        <div className="flex items-center gap-2 p-1.5 pl-2 pr-1.5 rounded-full bg-[#1C1C1E]/90 border border-zinc-800/80 shadow-sm">
+          
+          {/* Tu ánimo (tocable para cambiar) */}
           <button
             onClick={() => setShowMoodPicker(true)}
-            aria-label="Ánimo"
-            title="Ánimo"
-            className="w-10 h-10 rounded-full bg-[#1C1C1E] border border-zinc-800/80 flex items-center justify-center active:scale-90 transition-transform mr-1"
-            style={{ color: MOODS[myMood]?.color || '#71717a' }}
+            aria-label="Cambiar mi ánimo"
+            title="Cambiar mi ánimo"
+            className="flex flex-col items-center justify-center w-9 h-9 rounded-full bg-zinc-800/60 hover:bg-zinc-700/60 active:scale-90 transition-all"
+            style={{ color: MOODS[myMood]?.color || '#A1A1AA' }}
           >
             {(() => {
               const MyMoodIcon = MOODS[myMood]?.Icon;
-              return MyMoodIcon ? <MyMoodIcon size={18} strokeWidth={2.5} /> : <Heart size={18} />;
+              return MyMoodIcon ? <MyMoodIcon size={18} strokeWidth={2.4} /> : <Heart size={18} />;
             })()}
           </button>
-          
-          {/* Foto Cuadrada con Bordes Redondos */}
-          <div 
-            className="w-12 h-12 rounded-[14px] border-[1.5px] flex-shrink-0 overflow-hidden shadow-sm relative transition-colors duration-300"
-            style={{ borderColor: MOODS[partnerMood]?.color || '#52525B' }}
-          >
-            <img 
-              src={avatarOf(partnerName)} 
-              alt={partnerName || "Pareja"} 
-              className="w-full h-full object-cover"
-            />
-            {/* Puntito de conexión */}
-            <div className={`absolute bottom-0 right-0 w-3 h-3 rounded-br-[12px] rounded-tl-lg border-2 border-[#121212] ${partnerOnline ? 'bg-green-500' : 'bg-zinc-600'}`} />
-          </div>
 
-          {/* Ícono de Estado de Ánimo de la pareja */}
-          <div style={{ color: MOODS[partnerMood]?.color || '#A1A1AA' }} className="flex items-center justify-center">
-            {(() => { 
-              const PartnerMoodIcon = MOODS[partnerMood]?.Icon; 
-              return PartnerMoodIcon ? <PartnerMoodIcon size={26} strokeWidth={2.2} /> : null; 
-            })()}
+          {/* Separador sutil */}
+          <div className="w-[1px] h-6 bg-zinc-800" />
+
+          {/* Foto de tu pareja + su ánimo como badge */}
+          <div className="relative flex-shrink-0">
+            <div
+              className="w-10 h-10 rounded-full border-[1.5px] overflow-hidden transition-colors duration-300"
+              style={{ borderColor: MOODS[partnerMood]?.color || '#52525B' }}
+            >
+              <img
+                src={avatarOf(partnerName)}
+                alt={partnerName || "Pareja"}
+                className="w-full h-full object-cover"
+              />
+            </div>
+
+            {/* Puntito de conexión (arriba a la derecha) */}
+            <span
+              className={`absolute top-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-[#1C1C1E] ${
+                partnerOnline ? 'bg-green-500' : 'bg-zinc-600'
+              }`}
+              title={partnerOnline ? 'En línea' : 'Desconectado'}
+            />
+
+            {/* Badge del ánimo de tu pareja (abajo a la derecha) */}
+            <div
+              className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#1C1C1E] border border-zinc-700 flex items-center justify-center shadow"
+              style={{ color: MOODS[partnerMood]?.color || '#A1A1AA' }}
+              title={moodLabel(partnerName, partnerMood)}
+            >
+              {(() => {
+                const PartnerMoodIcon = MOODS[partnerMood]?.Icon;
+                return PartnerMoodIcon ? <PartnerMoodIcon size={11} strokeWidth={2.5} /> : null;
+              })()}
+            </div>
           </div>
 
         </div>
