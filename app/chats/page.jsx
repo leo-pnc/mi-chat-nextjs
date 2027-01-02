@@ -84,8 +84,8 @@ export default function ChatsPage() {
     })();
 
     const messagesChannel = supabase
-      .channel("chats-list-messages")
-      .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, (payload) => {
+      .channel(`chats-list-messages-${Date.now()}`)
+      .on('postgres_changes', { event: "*", schema: "public", table: "messages" }, (payload) => {
         const chatId = payload.new?.chat_id || payload.old?.chat_id;
         if (!TOPIC_CHATS.includes(chatId)) return;
         loadChatsSummary();
