@@ -331,7 +331,14 @@ export default function MenuPage() {
                     <Star size={20} />
                   </div>
                   <div>
-                    <span className="text-[11px] text-zinc-300 font-medium block leading-none">Próximamente...</span>
+                    <div className="flex items-center gap-2.5">
+                      <div className="text-zinc-300 flex-shrink-0">
+                        <Star size={20} />
+                      </div>
+                      <span className={`text-2xl text-[#FDF2F2] leading-tight block ${dancingFont.className}`}>
+                        Nuestra agenda
+                      </span>
+                    </div>
                     <span className={`text-2xl text-[#FDF2F2] leading-tight block mt-0.5 ${dancingFont.className}`}>
                       Nuestra agenda
                     </span>
