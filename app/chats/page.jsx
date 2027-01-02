@@ -1,18 +1,15 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Heart, Search, ChevronRight, Check, CheckCheck, Star, X, Home as HomeIcon, Image as ImageIcon, MessageCircle, CalendarDays, Settings } from "lucide-react";
+import { Heart, Search, ChevronRight, Check, CheckCheck, Star, X } from "lucide-react";
 import { Dancing_Script } from "next/font/google";
 import { supabase } from "@/lib/supabaseClient";
 import { MOODS, getPartnerName, TOPIC_CHATS, CHAT_TITLES, CHAT_ICONS, CHAT_COLORS, formatPreviewText } from "@/lib/config";
 import { formatPreviewTime } from "@/lib/dateFormat";
 import { useProfiles } from "@/lib/profiles";
 import { getIdentityOrRedirect } from "@/lib/identity";
-import { useTabSwipe } from "@/lib/useTabSwipe";
 
 const dancingFont = Dancing_Script({ subsets: ["latin"], weight: ["400", "600"] });
-
-const PARTNER_AVATAR = "https://images.unsplash.com/photo-1518199266791-5375a83190b7?q=80&w=200&auto=format&fit=crop";
 
 // Resalta en rosa las coincidencias de la búsqueda dentro del texto del mensaje
 function highlight(text, q) {
@@ -27,7 +24,6 @@ function highlight(text, q) {
 
 export default function ChatsPage() {
   const router = useRouter();
-  const swipeProps = useTabSwipe("/chats");
 
   const [currentUser, setCurrentUser] = useState(null);
   const [partnerMood, setPartnerMood] = useState("?");
@@ -83,22 +79,36 @@ export default function ChatsPage() {
       if (data) setPartnerMood(data.mood);
     })();
 
+    // Canal único para mensajes para evitar colisiones en navegación rápida
+    const messagesChannelName = `chats-list-messages-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const messagesChannel = supabase
-      .channel(`chats-list-messages-${Date.now()}`)
-      .on('postgres_changes', { event: "*", schema: "public", table: "messages" }, (payload) => {
+      .channel(messagesChannelName)
+      .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, (payload) => {
         const chatId = payload.new?.chat_id || payload.old?.chat_id;
         if (!TOPIC_CHATS.includes(chatId)) return;
         loadChatsSummary();
       })
       .subscribe();
 
-    const presenceChannel = supabase.channel("presence-room", { config: { presence: { key: currentUser } } });
+    // Limpiar instancia previa de presence-room antes de volver a suscribirse
+    const existingPresence = supabase
+      .getChannels()
+      .find((c) => c.topic === "realtime:presence-room");
+    if (existingPresence) {
+      supabase.removeChannel(existingPresence);
+    }
+
+    const presenceChannel = supabase.channel("presence-room", {
+      config: { presence: { key: currentUser } },
+    });
     presenceChannel
       .on("presence", { event: "sync" }, () => {
         setPartnerOnline(!!presenceChannel.presenceState()[partnerName]);
       })
       .subscribe(async (status) => {
-        if (status === "SUBSCRIBED") await presenceChannel.track({ user: currentUser, online_at: new Date().toISOString() });
+        if (status === "SUBSCRIBED") {
+          await presenceChannel.track({ user: currentUser, online_at: new Date().toISOString() });
+        }
       });
 
     return () => {
@@ -163,21 +173,21 @@ export default function ChatsPage() {
 
           {/* Mensajes destacados + foto de la pareja */}
           <div className="flex items-center gap-3">
-          <button
-            onClick={() => router.push("/agreements")}
-            aria-label="Mensajes destacados"
-            title="Mensajes destacados"
-            className="w-11 h-11 rounded-full bg-[#1C1C1E] border border-zinc-800/80 flex items-center justify-center text-[#F2879D] active:scale-90 transition-transform"
-          >
-            <Star size={20} />
-          </button>
-          <div
-            className="w-12 h-12 rounded-[14px] border-[1.5px] flex-shrink-0 overflow-hidden shadow-sm relative transition-colors duration-300"
-            style={{ borderColor: MOODS[partnerMood]?.color || "#52525B" }}
-          >
-            <img src={avatarOf(partnerName)} alt={partnerName || "Pareja"} className="w-full h-full object-cover" />
-            <div className={`absolute bottom-0 right-0 w-3 h-3 rounded-br-[12px] rounded-tl-lg border-2 border-[#121212] ${partnerOnline ? "bg-green-500" : "bg-zinc-600"}`} />
-          </div>
+            <button
+              onClick={() => router.push("/agreements")}
+              aria-label="Mensajes destacados"
+              title="Mensajes destacados"
+              className="w-11 h-11 rounded-full bg-[#1C1C1E] border border-zinc-800/80 flex items-center justify-center text-[#F2879D] active:scale-90 transition-transform"
+            >
+              <Star size={20} />
+            </button>
+            <div
+              className="w-12 h-12 rounded-[14px] border-[1.5px] flex-shrink-0 overflow-hidden shadow-sm relative transition-colors duration-300"
+              style={{ borderColor: MOODS[partnerMood]?.color || "#52525B" }}
+            >
+              <img src={avatarOf(partnerName)} alt={partnerName || "Pareja"} className="w-full h-full object-cover" />
+              <div className={`absolute bottom-0 right-0 w-3 h-3 rounded-br-[12px] rounded-tl-lg border-2 border-[#121212] ${partnerOnline ? "bg-green-500" : "bg-zinc-600"}`} />
+            </div>
           </div>
         </div>
       </header>
