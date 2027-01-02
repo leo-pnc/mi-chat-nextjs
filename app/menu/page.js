@@ -151,11 +151,15 @@ export default function MenuPage() {
       setCheckinDoneThisWeek(!!data);
     })();
 
-    const statusChannel = supabase.channel('menu-status').on('postgres_changes', { event: '*', schema: 'public', table: 'user_status', filter: `user_name=eq.${partnerName}` }, (payload) => {
-      if (payload.new) setPartnerMood(payload.new.mood);
-    }).subscribe();
+    const suffix = `${currentUser}-${Date.now()}`;
+    const statusChannel = supabase
+      .channel(`menu-status-${suffix}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_status', filter: `user_name=eq.${partnerName}` }, (payload) => {
+        if (payload.new) setPartnerMood(payload.new.mood);
+      })
+      .subscribe();
 
-    const presenceChannel = supabase.channel('presence-room', { config: { presence: { key: currentUser } } });
+    const presenceChannel = supabase.channel(`presence-room-${suffix}`, { config: { presence: { key: currentUser } } });
     presenceChannel.on('presence', { event: 'sync' }, () => {
       const state = presenceChannel.presenceState();
       const isPartnerOnline = !!state[partnerName];
