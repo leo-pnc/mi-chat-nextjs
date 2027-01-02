@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { MOODS, getPartnerName } from "@/lib/config";
 import { useProfiles } from "@/lib/profiles";
 import { getIdentityOrRedirect } from "@/lib/identity";
+import { useTabSwipe } from "@/lib/useTabSwipe";
 
 const dancingFont = Dancing_Script({ subsets: ["latin"], weight: ["400", "600"] });
 
@@ -54,6 +55,7 @@ async function compressImage(file, maxSize = 1600, quality = 0.85) {
 
 export default function GaleriaPage() {
   const router = useRouter();
+  const swipeProps = useTabSwipe("/galeria");
 
   const [currentUser, setCurrentUser] = useState(null);
   const [partnerMood, setPartnerMood] = useState("?");
@@ -368,7 +370,7 @@ export default function GaleriaPage() {
       </button>
 
       {/* NAVEGACIÓN INFERIOR */}
-      <nav className="fixed bottom-0 left-0 w-full bg-[#121212]/95 backdrop-blur-md border-t border-zinc-800/80 px-6 py-3 flex justify-between items-center z-20 pb-safe">
+      <nav {...swipeProps} className="fixed bottom-0 left-0 w-full bg-[#121212]/95 backdrop-blur-md border-t border-zinc-800/80 px-6 py-3 flex justify-between items-center z-20 pb-safe">
         <button onClick={() => router.push("/menu")} className="flex flex-col items-center gap-1 text-zinc-500 hover:text-[#F4D1D1] transition-colors">
           <HomeIcon size={20} />
           <span className="text-[9px] font-medium">Inicio</span>

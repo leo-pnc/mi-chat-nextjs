@@ -2,13 +2,13 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { Hand, CalendarCheck, Star, Check, CheckCheck, Image as ImageIcon, MessageCircle, Heart, Menu, Home, RefreshCw, CalendarDays, Settings } from 'lucide-react';
+import { CalendarCheck, Star, Image as ImageIcon, MessageCircle, Heart, Home, CalendarDays, Settings } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
-import { MOODS, getPartnerName, TOPIC_CHATS, CHAT_TITLES, CHAT_ICONS, getWeekStart, formatPreviewText } from '@/lib/config';
-import { formatPreviewTime } from '@/lib/dateFormat';
+import { MOODS, getPartnerName, getWeekStart } from '@/lib/config';
 import { enablePushNotifications } from '@/lib/push';
 import { useProfiles, formatTogether } from '@/lib/profiles';
 import { getIdentityOrRedirect } from '@/lib/identity';
+import { useTabSwipe } from '@/lib/useTabSwipe';
 import { Dancing_Script } from 'next/font/google';
 
 const dancingFont = Dancing_Script({ 
@@ -48,13 +48,13 @@ const getFormattedDate = () => {
 
 export default function MenuPage() {
   const router = useRouter();
+  const swipeProps = useTabSwipe('/menu');
   
   // --- ESTADOS ORIGINALES ---
   const [currentUser, setCurrentUser] = useState(null);
   const [myMood, setMyMood] = useState('😴');
   const [partnerMood, setPartnerMood] = useState('?');
   const [partnerOnline, setPartnerOnline] = useState(false);
-  const [chatsSummary, setChatsSummary] = useState({});
   const [showMoodPicker, setShowMoodPicker] = useState(false);
   const [dragY, setDragY] = useState(0);
   const dragStartY = useRef(null);
@@ -97,7 +97,7 @@ export default function MenuPage() {
     })();
   }, []);
 
-// Lógica para deslizar con el dedo (Swipe)
+  // Lógica para deslizar con el dedo (Swipe)
   const handleTouchStart = (e) => { touchStartX.current = e.touches[0].clientX; };
   const handleTouchEnd = (e) => {
     const touchEndX = e.changedTouches[0].clientX;
@@ -139,28 +139,6 @@ export default function MenuPage() {
   const partnerName = currentUser ? getPartnerName(currentUser) : null;
   const { ready: profilesReady, me, couple, nameOf, avatarOf, moodLabel } = useProfiles(currentUser);
 
-  const loadChatsSummary = useCallback(async () => {
-    if (!partnerName) return;
-    const { data, error } = await supabase
-      .from('messages')
-      .select('*')
-      .in('chat_id', TOPIC_CHATS)
-      .order('created_at', { ascending: true });
-
-    if (error) return;
-
-    const summary = {};
-    TOPIC_CHATS.forEach((key) => { summary[key] = { lastMessage: null, unreadCount: 0 }; });
-
-    (data || []).forEach((msg) => {
-      const s = summary[msg.chat_id];
-      if (!s) return;
-      s.lastMessage = msg;
-      if (msg.sender === partnerName && !msg.read) s.unreadCount += 1;
-    });
-    setChatsSummary(summary);
-  }, [partnerName]);
-
   const markMyMessagesDelivered = useCallback(async () => {
     if (!currentUser) return;
     await supabase.from('messages').update({ delivered: true }).eq('sender', currentUser).eq('delivered', false);
@@ -168,8 +146,6 @@ export default function MenuPage() {
 
   useEffect(() => {
     if (!currentUser || !partnerName) return;
-
-    loadChatsSummary();
 
     (async () => {
       const { data } = await supabase.from('user_status').select('*').eq('user_name', currentUser).maybeSingle();
@@ -187,12 +163,6 @@ export default function MenuPage() {
       setCheckinDoneThisWeek(!!data);
     })();
 
-    const messagesChannel = supabase.channel('menu-messages').on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, (payload) => {
-      const chatId = payload.new?.chat_id || payload.old?.chat_id;
-      if (!TOPIC_CHATS.includes(chatId)) return;
-      loadChatsSummary();
-    }).subscribe();
-
     const statusChannel = supabase.channel('menu-status').on('postgres_changes', { event: '*', schema: 'public', table: 'user_status', filter: `user_name=eq.${partnerName}` }, (payload) => {
       if (payload.new) setPartnerMood(payload.new.mood);
     }).subscribe();
@@ -208,11 +178,10 @@ export default function MenuPage() {
     });
 
     return () => {
-      supabase.removeChannel(messagesChannel);
       supabase.removeChannel(statusChannel);
       supabase.removeChannel(presenceChannel);
     };
-  }, [currentUser, partnerName, loadChatsSummary, markMyMessagesDelivered]);
+  }, [currentUser, partnerName, markMyMessagesDelivered]);
 
   // --- LÓGICA DE LA GALLETA ---
   useEffect(() => {
@@ -271,9 +240,6 @@ export default function MenuPage() {
     window.addEventListener('pointercancel', onUp);
   }
 
-  function openChat(chatKey) { router.push(`/chat?chatKey=${chatKey}`); }
-
-
   if (!currentUser) return null;
 
   return (
@@ -293,7 +259,7 @@ export default function MenuPage() {
         ))}
       </div>
 
-{/* HEADER TECITO */}
+      {/* HEADER TECITO */}
       <header className="flex justify-between items-center px-6 pt-10 pb-4 relative z-10">
         
         {/* Lado Izquierdo: Título y Corazón */}
@@ -460,6 +426,7 @@ export default function MenuPage() {
 
           </div>
         </div>
+
         {/* GRILLA DE MÓDULOS */}
         <div className="grid grid-cols-4 gap-3">
           <button onClick={() => router.push('/galeria')} className="bg-[#6E5A63] p-3 rounded-2xl flex flex-col items-center justify-center text-center gap-1.5 aspect-square active:scale-95 transition-transform">
@@ -529,53 +496,10 @@ export default function MenuPage() {
           </div>
         </div>
 
-        {/* LISTA DE CHATS TEMÁTICOS (Tu código adaptado al dark mode) */}
-        <div className="mt-6">
-          <h3 className="text-[11px] tracking-widest uppercase text-zinc-500 font-semibold mb-3 px-1">Nuestras Charlas</h3>
-          <div className="flex flex-col gap-2">
-            {TOPIC_CHATS.map((key) => {
-              const s = chatsSummary[key] || {};
-              const preview = formatPreviewText(s.lastMessage, currentUser, nameOf(partnerName));
-              return (
-                <div key={key} onClick={() => openChat(key)} className="bg-[#1C1C1E] border border-zinc-800/60 p-3.5 rounded-2xl flex items-center gap-3 active:bg-zinc-800 transition-colors">
-                  <div className="w-12 h-12 bg-zinc-800 rounded-full flex items-center justify-center text-zinc-400">
-                    {(() => { const TopicIcon = CHAT_ICONS[key]; return TopicIcon ? <TopicIcon size={22} /> : null; })()}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex justify-between items-center mb-0.5">
-                      <h4 className="text-sm font-medium text-zinc-100 truncate">{CHAT_TITLES[key]}</h4>
-                      {s.lastMessage && (
-                        <span className="text-[10px] text-zinc-500">{formatPreviewTime(s.lastMessage.created_at)}</span>
-                      )}
-                    </div>
-                    <div className="text-xs text-zinc-400 truncate flex items-center gap-1">
-                      {preview ? (
-                        <>
-                          <span className="font-semibold text-zinc-300">{preview.who}:</span> {preview.text}
-                          {s.lastMessage.sender === currentUser && !s.lastMessage.deleted && s.lastMessage.type !== 'timeout_start' && s.lastMessage.type !== 'timeout_end' && (
-                            <span className={`ml-1 ${s.lastMessage.read ? 'text-[#8A5A5C]' : s.lastMessage.delivered ? 'text-zinc-500' : 'text-zinc-600'}`}>
-                              {s.lastMessage.read || s.lastMessage.delivered ? <CheckCheck size={12} /> : <Check size={12} />}
-                            </span>
-                          )}
-                        </>
-                      ) : ('Aún no hay mensajes')}
-                    </div>
-                  </div>
-                  {s.unreadCount > 0 && (
-                    <div className="w-5 h-5 bg-[#8A5A5C] text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                      {s.unreadCount}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
       </main>
 
       {/* NAVEGACIÓN INFERIOR (Bottom Nav) */}
-      <nav className="fixed bottom-0 left-0 w-full bg-[#121212]/95 backdrop-blur-md border-t border-zinc-800/80 px-6 py-3 flex justify-between items-center z-40 pb-safe">
+      <nav {...swipeProps} className="fixed bottom-0 left-0 w-full bg-[#121212]/95 backdrop-blur-md border-t border-zinc-800/80 px-6 py-3 flex justify-between items-center z-40 pb-safe">
         <button className="flex flex-col items-center gap-1 text-[#F4D1D1]">
           <Home size={20} />
           <span className="text-[9px] font-medium">Inicio</span>
@@ -646,4 +570,4 @@ export default function MenuPage() {
       )}
     </div>
   );
-}  
+}

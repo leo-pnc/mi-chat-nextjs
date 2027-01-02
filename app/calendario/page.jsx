@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Bell, CalendarHeart, Heart, Plus, ArrowRight
 import { Dancing_Script } from 'next/font/google';
 import { useProfiles } from "@/lib/profiles";
 import { getIdentityOrRedirect } from "@/lib/identity";
+import { useTabSwipe } from "@/lib/useTabSwipe";
 
 import { supabase } from "@/lib/supabaseClient"; 
 
@@ -91,6 +92,7 @@ function SwipeableEvent({ isOpen, onOpen, onClose, onDelete, children }) {
 
 export default function CalendarioPage() {
   const router = useRouter();
+  const swipeProps = useTabSwipe("/calendario");
   
   const [events, setEvents] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -483,7 +485,7 @@ export default function CalendarioPage() {
       {/* ========================================= */}
       {/* NAVEGACIÓN INFERIOR Y BOTTOM SHEET        */}
       {/* ========================================= */}
-      <nav className="fixed bottom-0 left-0 w-full bg-[#121212]/95 backdrop-blur-md border-t border-zinc-800/80 px-6 py-3 flex justify-between items-center z-20 pb-safe">
+      <nav {...swipeProps} className="fixed bottom-0 left-0 w-full bg-[#121212]/95 backdrop-blur-md border-t border-zinc-800/80 px-6 py-3 flex justify-between items-center z-20 pb-safe">
         <button onClick={() => router.push('/menu')} className="flex flex-col items-center gap-1 text-zinc-500 hover:text-[#F4D1D1] transition-colors">
           <HomeIcon size={20} />
           <span className="text-[9px] font-medium">Inicio</span>
